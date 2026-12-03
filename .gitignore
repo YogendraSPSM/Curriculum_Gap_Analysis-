@@ -1,0 +1,44 @@
+# Virtual Environment
+.venv/
+env/
+venv/
+ENV/
+
+# Python Cache & Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.cache/
+
+# Local Qdrant Storage, Runtime Uploads, Reports & Processed Caches
+data/qdrant/
+data/uploads/
+data/reports/
+data/processed/
+
+# Temporary Logs & Artifacts
+*.log
+logs/
+*.tmp
+*.bak
+
+# Environment variables and secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# IDE and OS
+.vscode/
+.idea/
+.streamlit/
+.DS_Store
+Thumbs.db
+desktop.ini
+
