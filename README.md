@@ -159,4 +159,4 @@ Curated sample PDFs are included in `Inputs/` so you can test the application im
 ---
 
  
-> **Note:** A few integration tests (`test_mcp.py`, `test_maryland_three_page_pdf_evaluates_exactly_four_standards` in `test_phase6_remediation.py`, and `TestELAStandardsParsing` in `test_ela_standards_and_rendering.py`) expect specific PDFs in `data/uploads/` (such as `csta_grade5_standards.pdf`, `std_Grade_5_MCCRS.pdf`, or `std_Grade_5_Common_Core_ELA_Target_Standards.pdf`) and/or a pre-indexed Qdrant course collection. Those runtime files are intentionally excluded from Git; upload or copy the corresponding PDFs into `data/uploads/` if you wish to run those local integration checks.
+ 
