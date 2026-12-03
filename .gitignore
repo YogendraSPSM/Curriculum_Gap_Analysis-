@@ -17,10 +17,14 @@ htmlcov/
 .cache/
 
 # Local Qdrant Storage, Runtime Uploads, Reports & Processed Caches
-data/qdrant/
-data/uploads/
-data/reports/
-data/processed/
+data/qdrant/*
+!data/qdrant/.gitkeep
+data/uploads/*
+!data/uploads/.gitkeep
+data/reports/*
+!data/reports/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
 
 # Temporary Logs & Artifacts
 *.log
