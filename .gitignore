@@ -47,7 +47,6 @@ logs/
 # IDE and OS
 .vscode/
 .idea/
-.streamlit/
 .DS_Store
 Thumbs.db
 desktop.ini

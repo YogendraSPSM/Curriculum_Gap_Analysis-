@@ -1,8 +1,8 @@
 """Frontend serving, contract alignment, and end-to-end UI API integration tests.
 
 Verifies:
-  1. FastAPI serves frontend/index.html at GET /, plus /css/style.css and /js/app.js.
-  2. No frontend framework dependencies or exposed API secrets/credentials in static assets.
+  1. FastAPI serves a standalone single-file frontend/index.html at GET / with inline <style> and <script>.
+  2. No frontend framework dependencies, external CSS/JS files, or exposed API secrets/credentials in static assets.
   3. Frontend JS references exact FastAPI endpoints and respects H1-H6/H4 guarantees.
   4. Full frontend workflow via FastAPI TestClient using Inputs/ Grade 5 ELA PDFs:
      - Health check
@@ -124,8 +124,18 @@ def test_frontend_static_assets_served_by_fastapi(frontend_client):
     html = r_html.text
 
     assert "Curriculum Gap Analysis" in html
-    assert 'href="css/style.css"' in html
-    assert 'src="js/app.js"' in html
+    assert "<style>" in html and "</style>" in html
+    assert "<script>" in html and "</script>" in html
+    assert 'href="css/style.css"' not in html
+    assert 'src="js/app.js"' not in html
+    assert "<link rel=\"stylesheet\"" not in html.lower()
+    assert not re.search(r"<script\b[^>]*\bsrc=", html, re.IGNORECASE)
+
+    # Confirm frontend/ contains only standalone index.html and removed CSS/JS routes return 404
+    frontend_files = [p.name for p in Path("frontend").rglob("*") if p.is_file()]
+    assert frontend_files == ["index.html"]
+    assert client.get("/css/style.css").status_code == 404
+    assert client.get("/js/app.js").status_code == 404
 
     # Ensure all 4 workflow steps and 4 result tabs exist in HTML
     assert "Upload Documents" in html
@@ -142,25 +152,16 @@ def test_frontend_static_assets_served_by_fastapi(frontend_client):
     assert 'id="loading-panel"' in html
     assert "Intro-CS-101" not in html
 
-    # No frontend frameworks / external React or Angular bundles
+    # No frontend frameworks / external CDN bundles
     lower_html = html.lower()
-    for forbidden in ("react", "angular", "vue", "svelte", "unpkg.com", "jsdelivr.net"):
+    for forbidden in ("react", "angular", "vue", "svelte", "unpkg.com", "jsdelivr.net", "cdnjs."):
         assert forbidden not in lower_html
 
-    r_css = client.get("/css/style.css")
-    assert r_css.status_code == 200
-    assert "text/css" in r_css.headers["content-type"]
-    css = r_css.text
-    assert "--navy-" in css
-    assert "--turquoise-" in css
-    assert "--green-" in css
+    # Embedded CSS tokens & table layout preserved
+    for css_marker in ("--navy-", "--turquoise-", "--green-", ".provenance-table", "table-layout: fixed"):
+        assert css_marker in html
 
-    r_js = client.get("/js/app.js")
-    assert r_js.status_code == 200
-    assert "javascript" in r_js.headers["content-type"]
-    js = r_js.text
-
-    # Exact FastAPI endpoints & ExportLinks payload properties wired in JS
+    # Exact FastAPI endpoints & ExportLinks payload properties wired in embedded JS
     for endpoint in (
         "/health",
         "/api/v1/courses/upload",
@@ -169,18 +170,22 @@ def test_frontend_static_assets_served_by_fastapi(frontend_client):
         "exports.json_url",
         "exports.csv_url",
     ):
-        assert endpoint in js
+        assert endpoint in html
 
-    # Ensure no credentials/secrets or legacy default course ID appear in JS
+    # Ensure no credentials/secrets or browser token storage appear in standalone HTML/JS
     for secret_marker in (
         "AWS_ACCESS_KEY_ID",
         "AWS_SECRET_ACCESS_KEY",
         "GEMINI_API_KEY",
         "NVIDIA_API_KEY",
         "AKIA",
+        "AIza",
+        "nvapi-",
+        "localStorage",
+        "sessionStorage",
         "Intro-CS-101",
     ):
-        assert secret_marker not in js
+        assert secret_marker not in html
 
 
 # ============================================================================

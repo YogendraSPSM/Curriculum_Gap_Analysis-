@@ -1,4 +1,4 @@
-"""Shared curriculum gap analysis orchestration services for FastAPI and Streamlit."""
+"""Shared curriculum gap analysis orchestration services for FastAPI."""
 
 from services.curriculum_service import (
     CourseInputValidationError,

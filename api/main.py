@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, List, Optional
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 
+import config
 from api.routes import router
 
 DEFAULT_FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
@@ -20,6 +21,7 @@ def create_app(
     uploads_dir: Optional[Path] = None,
     reports_dir: Optional[Path] = None,
     frontend_dir: Optional[Path] = None,
+    cors_origins: Optional[List[str]] = None,
 ) -> FastAPI:
     """Build and configure the Atlas Curriculum Gap Analysis FastAPI application."""
 
@@ -42,6 +44,20 @@ def create_app(
         lifespan=lifespan,
     )
 
+    allowed_origins = (
+        config.parse_cors_origins(cors_origins)
+        if cors_origins is not None
+        else config.get_cors_allowed_origins()
+    )
+    fastapi_app.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type", "Accept"],
+        expose_headers=["Content-Disposition"],
+    )
+
     fastapi_app.state.analyses = {}
     if pipeline is not None:
         fastapi_app.state.pipeline = pipeline
@@ -60,14 +76,6 @@ def create_app(
             @fastapi_app.get("/", include_in_schema=False)
             def serve_frontend_index() -> FileResponse:
                 return FileResponse(index_file)
-
-        css_dir = resolved_frontend / "css"
-        if css_dir.is_dir():
-            fastapi_app.mount("/css", StaticFiles(directory=str(css_dir)), name="frontend-css")
-
-        js_dir = resolved_frontend / "js"
-        if js_dir.is_dir():
-            fastapi_app.mount("/js", StaticFiles(directory=str(js_dir)), name="frontend-js")
 
     return fastapi_app
 

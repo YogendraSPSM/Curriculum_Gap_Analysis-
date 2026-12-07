@@ -319,10 +319,9 @@ def test_h3_mixed_citations_keeps_only_verified_chunks():
 # H4: Course Isolation & Document Versioning
 # ============================================================================
 
-def test_h4_intro_cs_101_default_removed_from_app():
-    app_source = Path("app.py").read_text(encoding="utf-8")
-    assert "Intro-CS-101" not in app_source
-    assert 'if not input_course_id or not input_course_id.strip():' in app_source
+def test_h4_intro_cs_101_default_removed_from_frontend():
+    html_source = Path("frontend/index.html").read_text(encoding="utf-8")
+    assert "Intro-CS-101" not in html_source
 
 
 def test_h4_deterministic_document_id_independent_of_content_hash():

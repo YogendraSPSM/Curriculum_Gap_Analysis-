@@ -193,8 +193,6 @@ Open your browser to:
 3. **Step 3 — Review Results:** Inspect **Coverage Matrix**, **Prioritized Gaps**, **Recommendations**, and **Evidence & Provenance** (or reload any past run from **Load Previous Run**).
 4. **Step 4 — Export Reports:** Download the synchronized **JSON** and **CSV** reports.
 
-> **Legacy Fallback UI:** The original Streamlit interface remains available via `streamlit run app.py` if needed.
-
 ---
 
 ## 7. Running Automated Tests
@@ -220,7 +218,7 @@ pytest tests/test_phase6_remediation.py -k "not test_maryland_three_page_pdf_eva
 ```text
 .
 ├── api/                     # FastAPI application, Pydantic schemas, HTTP routes, static UI serving
-├── frontend/                # Vanilla HTML/CSS/JS frontend (index.html, css/, js/)
+├── frontend/                # Standalone single-file HTML/CSS/JS frontend (index.html)
 ├── agents/                  # Three-agent LangGraph nodes & Gemini/NVIDIA LLM client
 ├── rag/                     # PDF/DOCX/text extraction, chunking, Bedrock Titan embeddings, ChromaDB, hybrid retrieval
 ├── mcp_integration/         # Local STDIO MCP server, client, and read-only evidence tools
@@ -231,7 +229,6 @@ pytest tests/test_phase6_remediation.py -k "not test_maryland_three_page_pdf_eva
 ├── data/                    # Auto-created local runtime directories (chroma/, uploads/, reports/, processed/)
 ├── agents_graph.py          # LangGraph workflow definition
 ├── agent_state.py           # Shared Pydantic state and coverage schemas
-├── app.py                   # Legacy Streamlit UI (kept for compatibility)
 ├── config.py                # Centralized environment, ChromaDB, embedding, and path configuration
 ├── requirements.txt         # Python dependencies
 ├── .env.example             # Environment variable template (safe to commit)

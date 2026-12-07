@@ -4,7 +4,1233 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Curriculum Gap Analysis</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <style>
+:root {
+  --navy-950: #091738;
+  --navy-900: #0f2557;
+  --navy-800: #1e3a8a;
+  --navy-700: #1d4ed8;
+  --turquoise-700: #0f766e;
+  --turquoise-600: #0d9488;
+  --turquoise-500: #14b8a6;
+  --turquoise-100: #ccfbf1;
+  --turquoise-50: #f0fdfa;
+  --green-700: #047857;
+  --green-600: #059669;
+  --green-100: #d1fae5;
+  --green-50: #ecfdf5;
+  --amber-700: #b45309;
+  --amber-100: #fef3c7;
+  --amber-50: #fffbeb;
+  --red-800: #991b1b;
+  --red-600: #dc2626;
+  --red-100: #fee2e2;
+  --red-50: #fef2f2;
+  --slate-900: #0f172a;
+  --slate-700: #334155;
+  --slate-600: #475569;
+  --slate-500: #64748b;
+  --slate-300: #cbd5e1;
+  --slate-200: #e2e8f0;
+  --slate-100: #f1f5f9;
+  --bg-page: #f5f8fc;
+  --white: #ffffff;
+  --shadow-sm: 0 1px 3px rgba(15, 37, 87, 0.06);
+  --shadow-md: 0 6px 20px rgba(15, 37, 87, 0.08);
+  --radius-md: 10px;
+  --radius-lg: 14px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background-color: var(--bg-page);
+  color: var(--slate-900);
+  font-size: 15px;
+  line-height: 1.55;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+/* Header */
+.app-header {
+  background: linear-gradient(135deg, var(--navy-950) 0%, var(--navy-900) 55%, var(--navy-800) 100%);
+  color: var(--white);
+  border-bottom: 3px solid var(--turquoise-500);
+  padding: 1.25rem 0;
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.brand-block {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.brand-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--turquoise-600), var(--green-600));
+  color: var(--white);
+  font-weight: 800;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--white);
+}
+
+.brand-subtitle {
+  margin: 0.15rem 0 0;
+  font-size: 0.88rem;
+  color: #cbd5e1;
+}
+
+.health-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--white);
+}
+
+.health-pill.health-ok {
+  background: rgba(5, 150, 105, 0.24);
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #d1fae5;
+}
+
+.health-pill.health-error {
+  background: rgba(220, 38, 38, 0.25);
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fee2e2;
+}
+
+/* Main Layout */
+.main-content {
+  flex: 1;
+  padding-top: 1.5rem;
+  padding-bottom: 2.5rem;
+}
+
+/* Stepper */
+.workflow-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--white);
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-md);
+  padding: 0.85rem 1.25rem;
+  margin-bottom: 1.25rem;
+  box-shadow: var(--shadow-sm);
+  gap: 0.5rem;
+  overflow-x: auto;
+}
+
+.step-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--slate-500);
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.step-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--slate-100);
+  border: 1px solid var(--slate-300);
+  color: var(--slate-600);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.step-item.active {
+  color: var(--navy-900);
+}
+
+.step-item.active .step-num {
+  background: var(--navy-800);
+  border-color: var(--navy-800);
+  color: var(--white);
+}
+
+.step-item.completed {
+  color: var(--turquoise-700);
+}
+
+.step-item.completed .step-num {
+  background: var(--green-600);
+  border-color: var(--green-600);
+  color: var(--white);
+}
+
+.step-connector {
+  flex: 1;
+  min-width: 24px;
+  height: 2px;
+  background: var(--slate-200);
+}
+
+/* Cards */
+.card {
+  background: var(--white);
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 1.25rem;
+}
+
+.card-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.section-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--navy-900);
+}
+
+.section-title-sm {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--navy-900);
+}
+
+.section-desc {
+  margin: 0.25rem 0 0;
+  color: var(--slate-600);
+  font-size: 0.92rem;
+}
+
+.section-desc-sm {
+  margin: 0.2rem 0 0;
+  color: var(--slate-600);
+  font-size: 0.88rem;
+}
+
+/* Alerts */
+.alert {
+  border-radius: var(--radius-md);
+  padding: 0.85rem 1rem;
+  margin-bottom: 1rem;
+  font-size: 0.92rem;
+  border: 1px solid transparent;
+}
+
+.alert-error {
+  background: var(--red-50);
+  border-color: #fecaca;
+  color: var(--red-800);
+}
+
+.alert-warning {
+  background: var(--amber-50);
+  border-color: #fde68a;
+  color: var(--amber-700);
+}
+
+.alert-success {
+  background: var(--green-50);
+  border-color: #a7f3d0;
+  color: var(--green-700);
+}
+
+/* Forms & Inputs */
+.history-control {
+  min-width: 270px;
+}
+
+.input-label-inline {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--slate-600);
+  margin-bottom: 0.3rem;
+}
+
+.history-select-row {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.course-id-row {
+  margin-bottom: 1.1rem;
+}
+
+.course-id-group {
+  max-width: 440px;
+}
+
+.form-label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--slate-900);
+  margin-bottom: 0.35rem;
+}
+
+.required-mark {
+  color: var(--red-600);
+}
+
+.field-hint {
+  margin: 0.3rem 0 0;
+  font-size: 0.8rem;
+  color: var(--slate-500);
+}
+
+.text-input,
+.select-input {
+  width: 100%;
+  padding: 0.58rem 0.8rem;
+  border: 1px solid var(--slate-300);
+  border-radius: 8px;
+  font-size: 0.92rem;
+  color: var(--slate-900);
+  background: var(--white);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.text-input:focus,
+.select-input:focus {
+  outline: none;
+  border-color: var(--turquoise-600);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
+}
+
+/* Upload Grid */
+.upload-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.1rem;
+  margin-bottom: 1.25rem;
+}
+
+.upload-panel {
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-md);
+  padding: 1.1rem;
+  background: #fbfdff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.upload-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.upload-panel-header h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--navy-900);
+}
+
+.mode-selector {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.3rem;
+  padding: 0.25rem;
+  background: var(--slate-100);
+  border: 1px solid var(--slate-200);
+  border-radius: 8px;
+}
+
+.mode-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--slate-600);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.42rem 0.5rem;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+}
+
+.mode-btn:hover {
+  color: var(--navy-900);
+}
+
+.mode-btn.active {
+  background: var(--white);
+  color: var(--navy-900);
+  border-color: var(--slate-200);
+  box-shadow: 0 1px 2px rgba(15, 37, 87, 0.08);
+}
+
+.input-mode-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.textarea-input {
+  width: 100%;
+  min-height: 132px;
+  padding: 0.68rem 0.8rem;
+  border: 1px solid var(--slate-300);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--slate-900);
+  background: var(--white);
+  resize: vertical;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.textarea-input:focus {
+  outline: none;
+  border-color: var(--turquoise-600);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
+}
+
+.input-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.2rem 0.5rem;
+  border-radius: 5px;
+  background: #dbeafe;
+  color: var(--navy-800);
+}
+
+.input-tag-teal {
+  background: var(--turquoise-100);
+  color: var(--turquoise-700);
+}
+
+.upload-help {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--slate-600);
+}
+
+.file-input-wrap {
+  position: relative;
+}
+
+.file-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+
+.file-drop-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.85rem 1rem;
+  border: 1.5px dashed var(--slate-300);
+  border-radius: 8px;
+  background: var(--white);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.file-drop-label:hover {
+  border-color: var(--turquoise-600);
+  background: var(--turquoise-50);
+}
+
+.file-drop-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--navy-800);
+}
+
+.file-drop-sub {
+  font-size: 0.82rem;
+  color: var(--slate-500);
+  word-break: break-word;
+}
+
+.upload-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.upload-badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: var(--green-100);
+  color: var(--green-700);
+}
+
+.inline-feedback {
+  font-size: 0.84rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 7px;
+  border: 1px solid transparent;
+}
+
+.inline-feedback.success {
+  background: var(--green-50);
+  border-color: #a7f3d0;
+  color: var(--green-700);
+}
+
+.inline-feedback.error {
+  background: var(--red-50);
+  border-color: #fecaca;
+  color: var(--red-800);
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 8px;
+  padding: 0.58rem 1.05rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.btn:disabled,
+.btn.disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.btn-sm {
+  padding: 0.48rem 0.75rem;
+  font-size: 0.82rem;
+}
+
+.btn-primary {
+  background: var(--navy-800);
+  color: var(--white);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--navy-900);
+}
+
+.btn-secondary {
+  background: var(--turquoise-600);
+  color: var(--white);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--turquoise-700);
+}
+
+.btn-ghost {
+  background: var(--white);
+  border-color: var(--slate-300);
+  color: var(--slate-700);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--slate-100);
+}
+
+.btn-export {
+  background: var(--turquoise-50);
+  border-color: #99f6e4;
+  color: var(--turquoise-700);
+}
+
+.btn-export:hover:not(.disabled) {
+  background: var(--turquoise-100);
+}
+
+/* Run Bar & Loading */
+.run-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-top: 1rem;
+  border-top: 1px solid var(--slate-200);
+}
+
+.run-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.loading-panel {
+  margin-top: 1rem;
+  padding: 0.95rem 1.1rem;
+  border-radius: var(--radius-md);
+  background: var(--turquoise-50);
+  border: 1px solid #99f6e4;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.spinner {
+  width: 24px;
+  height: 24px;
+  border: 3px solid #99f6e4;
+  border-top-color: var(--navy-800);
+  border-radius: 50%;
+  animation: spin 0.85s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loading-title {
+  font-weight: 700;
+  color: var(--navy-900);
+  font-size: 0.95rem;
+}
+
+.loading-subtitle {
+  color: var(--slate-600);
+  font-size: 0.85rem;
+}
+
+/* Failure Panel */
+.failure-card {
+  border-left: 5px solid var(--red-600);
+  background: #fffafa;
+}
+
+.failure-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.failure-title {
+  margin: 0 0 0.35rem;
+  font-size: 1.1rem;
+  color: var(--red-800);
+}
+
+.failure-message {
+  margin: 0 0 0.5rem;
+  color: var(--slate-900);
+  font-size: 0.92rem;
+}
+
+.failure-note {
+  margin: 0;
+  color: var(--slate-600);
+  font-size: 0.84rem;
+}
+
+.meta-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  color: var(--slate-600);
+}
+
+/* Summary & KPIs */
+.summary-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.1rem;
+}
+
+.summary-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--turquoise-700);
+}
+
+.summary-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  align-items: center;
+  margin-top: 0.4rem;
+  font-size: 0.84rem;
+  color: var(--slate-600);
+}
+
+.summary-meta code {
+  background: var(--slate-100);
+  padding: 0.12rem 0.4rem;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  color: var(--navy-900);
+}
+
+.export-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.export-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--slate-600);
+}
+
+.export-buttons {
+  display: flex;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 0.8rem;
+}
+
+.kpi-card {
+  border: 1px solid var(--slate-200);
+  border-top: 4px solid var(--slate-400, #94a3b8);
+  border-radius: var(--radius-md);
+  padding: 0.85rem 0.9rem;
+  background: var(--white);
+}
+
+.kpi-navy {
+  border-top-color: var(--navy-800);
+}
+
+.kpi-green {
+  border-top-color: var(--green-600);
+}
+
+.kpi-amber {
+  border-top-color: #d97706;
+}
+
+.kpi-red {
+  border-top-color: var(--red-600);
+}
+
+.kpi-slate {
+  border-top-color: var(--slate-500);
+}
+
+.kpi-failed {
+  border-top-color: var(--red-800);
+  background: var(--red-50);
+}
+
+.kpi-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--slate-600);
+}
+
+.kpi-value {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--slate-900);
+  margin-top: 0.2rem;
+}
+
+.kpi-sub {
+  font-size: 0.76rem;
+  color: var(--slate-500);
+  margin-top: 0.1rem;
+}
+
+/* Tabs */
+.results-tabs-card {
+  padding-top: 0.75rem;
+}
+
+.tabs-bar {
+  display: flex;
+  gap: 0.35rem;
+  border-bottom: 1px solid var(--slate-200);
+  margin-bottom: 1.15rem;
+  overflow-x: auto;
+}
+
+.tab-btn {
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  padding: 0.75rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--slate-600);
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.tab-btn:hover {
+  color: var(--navy-900);
+}
+
+.tab-btn.active {
+  color: var(--navy-900);
+  border-bottom-color: var(--turquoise-600);
+}
+
+.tab-count {
+  background: var(--slate-100);
+  color: var(--slate-700);
+  font-size: 0.75rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+}
+
+.tab-btn.active .tab-count {
+  background: var(--turquoise-100);
+  color: var(--turquoise-700);
+}
+
+.panel-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.toolbar-field {
+  min-width: 190px;
+}
+
+.toolbar-search {
+  flex: 1;
+  min-width: 240px;
+}
+
+.toolbar-summary {
+  font-size: 0.84rem;
+  color: var(--slate-500);
+  margin-left: auto;
+}
+
+/* Cards inside result tabs */
+.cards-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.item-card {
+  border: 1px solid var(--slate-200);
+  border-left: 4px solid var(--navy-800);
+  border-radius: var(--radius-md);
+  padding: 1.05rem 1.2rem;
+  background: var(--white);
+}
+
+.item-card.status-covered {
+  border-left-color: var(--green-600);
+}
+
+.item-card.status-partial {
+  border-left-color: #d97706;
+}
+
+.item-card.status-gap {
+  border-left-color: var(--red-600);
+}
+
+.item-card.status-no-evidence {
+  border-left-color: var(--slate-500);
+}
+
+.item-card.status-failed {
+  border-left-color: var(--red-800);
+  background: #fffafa;
+}
+
+.item-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.55rem;
+}
+
+.item-id {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--navy-900);
+}
+
+.item-concept {
+  font-size: 0.84rem;
+  color: var(--slate-600);
+  margin-top: 0.1rem;
+}
+
+.item-body {
+  font-size: 0.91rem;
+  color: var(--slate-700);
+}
+
+.item-sub-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--slate-500);
+  margin: 0.7rem 0 0.3rem;
+}
+
+/* Badges & Pills */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.68rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.badge-covered {
+  background: var(--green-50);
+  color: var(--green-700);
+  border: 1px solid #a7f3d0;
+}
+
+.badge-partial {
+  background: var(--amber-50);
+  color: var(--amber-700);
+  border: 1px solid #fde68a;
+}
+
+.badge-gap {
+  background: var(--red-50);
+  color: var(--red-600);
+  border: 1px solid #fecaca;
+}
+
+.badge-no-evidence {
+  background: var(--slate-100);
+  color: var(--slate-600);
+  border: 1px solid var(--slate-300);
+}
+
+.badge-failed {
+  background: var(--red-100);
+  color: var(--red-800);
+  border: 1px solid #f87171;
+}
+
+.priority-high {
+  background: var(--red-50);
+  color: var(--red-600);
+  border: 1px solid #fca5a5;
+}
+
+.priority-medium {
+  background: var(--amber-50);
+  color: var(--amber-700);
+  border: 1px solid #fcd34d;
+}
+
+.priority-low {
+  background: var(--turquoise-50);
+  color: var(--turquoise-700);
+  border: 1px solid #99f6e4;
+}
+
+.pill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.pill {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.pill-supported {
+  background: var(--green-50);
+  color: var(--green-700);
+  border: 1px solid #d1fae5;
+}
+
+.pill-missing {
+  background: var(--red-50);
+  color: var(--red-800);
+  border: 1px solid #fee2e2;
+}
+
+.pill-topic {
+  background: var(--turquoise-50);
+  color: var(--turquoise-700);
+  border: 1px solid #ccfbf1;
+}
+
+.pill-standard {
+  background: #eff6ff;
+  color: var(--navy-800);
+  border: 1px solid #bfdbfe;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 600;
+}
+
+.pill-chunk {
+  background: var(--slate-100);
+  color: var(--slate-700);
+  border: 1px solid var(--slate-300);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.77rem;
+}
+
+/* Evidence Provenance Table */
+.evidence-summary-bar {
+  margin-bottom: 0.85rem;
+  padding: 0.7rem 0.95rem;
+  background: var(--turquoise-50);
+  border: 1px solid #ccfbf1;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  color: var(--navy-900);
+}
+
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-md);
+  background: var(--white);
+}
+
+.provenance-table {
+  width: 100%;
+  min-width: 1000px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.provenance-table col.col-standard {
+  width: 11%;
+}
+
+.provenance-table col.col-outcome {
+  width: 15%;
+}
+
+.provenance-table col.col-chunks {
+  width: 22%;
+}
+
+.provenance-table col.col-source {
+  width: 15%;
+}
+
+.provenance-table col.col-explanation {
+  width: 37%;
+}
+
+.provenance-table th {
+  text-align: left;
+  vertical-align: middle;
+  background: var(--slate-100);
+  color: var(--navy-900);
+  font-weight: 700;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+  padding: 0.75rem 0.85rem;
+  border-bottom: 1px solid var(--slate-200);
+}
+
+.provenance-table td {
+  padding: 0.85rem;
+  border-bottom: 1px solid var(--slate-200);
+  vertical-align: top;
+  text-align: left;
+  color: var(--slate-700);
+  line-height: 1.55;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.provenance-table td:nth-child(1),
+.provenance-table td:nth-child(4) {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.provenance-table td:nth-child(4) > div + div {
+  margin-top: 0.25rem;
+}
+
+.provenance-table .status-badge {
+  font-size: 0.76rem;
+  padding: 0.2rem 0.58rem;
+}
+
+.provenance-table .pill-list {
+  max-width: 100%;
+  gap: 0.4rem;
+}
+
+.provenance-table .pill-chunk {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.35;
+}
+
+.provenance-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.provenance-table tr:last-child td {
+  border-bottom: none;
+}
+
+.empty-state {
+  padding: 1.5rem;
+  text-align: center;
+  color: var(--slate-500);
+  background: var(--slate-100);
+  border-radius: var(--radius-md);
+  font-size: 0.9rem;
+}
+
+/* Footer */
+.app-footer {
+  border-top: 1px solid var(--slate-200);
+  background: var(--white);
+  padding: 0.9rem 0;
+  font-size: 0.82rem;
+  color: var(--slate-500);
+}
+
+.footer-inner {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (max-width: 768px) {
+  .upload-grid {
+    grid-template-columns: 1fr;
+  }
+  .toolbar-summary {
+    margin-left: 0;
+  }
+}
+  </style>
 </head>
 <body>
   <header class="app-header">
@@ -422,6 +1648,1069 @@
     </div>
   </footer>
 
-  <script src="js/app.js" defer></script>
+  <script>
+/**
+ * Curriculum Gap Analysis — Production Frontend (Vanilla JS)
+ * Connects strictly to existing FastAPI endpoints over same-origin HTTP.
+ */
+
+(() => {
+  "use strict";
+
+  const API_BASE = "";
+
+  const state = {
+    isBusy: false,
+    courseMode: "pdf",       // "pdf" | "docx" | "text"
+    standardsMode: "pdf",    // "pdf" | "docx" | "text"
+    courseUploaded: null,    // CourseUploadResponse
+    courseIndexedMeta: null, // { mode, courseId, text }
+    standardsUploaded: null, // StandardsUploadResponse
+    standardsParsedMeta: null, // { mode, text }
+    standardMetaById: {},    // Optional lookup from uploaded standards for source/page provenance
+    currentAnalysis: null,   // AnalysisResultResponse
+  };
+
+  // DOM References
+  const el = {
+    healthPill: document.getElementById("health-pill"),
+    globalAlert: document.getElementById("global-alert"),
+    stepperItems: document.querySelectorAll(".step-item"),
+
+    courseIdInput: document.getElementById("course-id-input"),
+    recentSelect: document.getElementById("recent-analyses-select"),
+    refreshAnalysesBtn: document.getElementById("refresh-analyses-btn"),
+
+    modeButtons: document.querySelectorAll(".mode-btn"),
+
+    courseFilePanel: document.getElementById("course-file-panel"),
+    courseTextPanel: document.getElementById("course-text-panel"),
+    courseUploadHelp: document.getElementById("course-upload-help"),
+    courseFileDropTitle: document.getElementById("course-file-drop-title"),
+    courseFileInput: document.getElementById("course-file-input"),
+    courseFileName: document.getElementById("course-file-name"),
+    courseTextInput: document.getElementById("course-text-input"),
+    uploadCourseBtn: document.getElementById("upload-course-btn"),
+    courseUploadBadge: document.getElementById("course-upload-badge"),
+    courseUploadFeedback: document.getElementById("course-upload-feedback"),
+
+    standardsFilePanel: document.getElementById("standards-file-panel"),
+    standardsTextPanel: document.getElementById("standards-text-panel"),
+    standardsUploadHelp: document.getElementById("standards-upload-help"),
+    standardsFileDropTitle: document.getElementById("standards-file-drop-title"),
+    standardsFileInput: document.getElementById("standards-file-input"),
+    standardsFileName: document.getElementById("standards-file-name"),
+    standardsTextInput: document.getElementById("standards-text-input"),
+    uploadStandardsBtn: document.getElementById("upload-standards-btn"),
+    standardsUploadBadge: document.getElementById("standards-upload-badge"),
+    standardsUploadFeedback: document.getElementById("standards-upload-feedback"),
+
+    runReadinessText: document.getElementById("run-readiness-text"),
+    resetBtn: document.getElementById("reset-btn"),
+    runAnalysisBtn: document.getElementById("run-analysis-btn"),
+    loadingPanel: document.getElementById("loading-panel"),
+    loadingTitle: document.getElementById("loading-title"),
+    loadingSubtitle: document.getElementById("loading-subtitle"),
+
+    failurePanel: document.getElementById("execution-failure-panel"),
+    failureAnalysisId: document.getElementById("failure-analysis-id"),
+    failureMessage: document.getElementById("failure-message"),
+
+    resultsSection: document.getElementById("results-section"),
+    resultCourseId: document.getElementById("result-course-id"),
+    resultAnalysisId: document.getElementById("result-analysis-id"),
+    resultModelUsed: document.getElementById("result-model-used"),
+    resultGeneratedAt: document.getElementById("result-generated-at"),
+    resultExecBadge: document.getElementById("result-exec-badge"),
+    incompleteBanner: document.getElementById("incomplete-banner"),
+
+    downloadJsonBtn: document.getElementById("download-json-btn"),
+    downloadCsvBtn: document.getElementById("download-csv-btn"),
+
+    kpiCoveragePct: document.getElementById("kpi-coverage-pct"),
+    kpiTotal: document.getElementById("kpi-total"),
+    kpiEvaluatedSub: document.getElementById("kpi-evaluated-sub"),
+    kpiCovered: document.getElementById("kpi-covered"),
+    kpiPartial: document.getElementById("kpi-partial"),
+    kpiGap: document.getElementById("kpi-gap"),
+    kpiNoEvidence: document.getElementById("kpi-no-evidence"),
+    kpiFailedCard: document.getElementById("kpi-failed-card"),
+    kpiFailed: document.getElementById("kpi-failed"),
+
+    tabButtons: document.querySelectorAll(".tab-btn"),
+    tabPanels: document.querySelectorAll(".tab-panel"),
+    tabCountMatrix: document.getElementById("tab-count-matrix"),
+    tabCountGaps: document.getElementById("tab-count-gaps"),
+    tabCountRecs: document.getElementById("tab-count-recs"),
+    tabCountEvidence: document.getElementById("tab-count-evidence"),
+
+    matrixStatusFilter: document.getElementById("matrix-status-filter"),
+    matrixSearchInput: document.getElementById("matrix-search-input"),
+    matrixFilterSummary: document.getElementById("matrix-filter-summary"),
+    coverageMatrixList: document.getElementById("coverage-matrix-list"),
+
+    gapsPriorityFilter: document.getElementById("gaps-priority-filter"),
+    gapsFilterSummary: document.getElementById("gaps-filter-summary"),
+    prioritizedGapsList: document.getElementById("prioritized-gaps-list"),
+
+    recommendationsList: document.getElementById("recommendations-list"),
+
+    evidenceSummaryBar: document.getElementById("evidence-summary-bar"),
+    evidenceTableBody: document.getElementById("evidence-table-body"),
+  };
+
+  function escapeHtml(value) {
+    if (value === null || value === undefined) return "";
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function showGlobalAlert(message, type = "error") {
+    el.globalAlert.textContent = message;
+    el.globalAlert.className = `alert alert-${type}`;
+  }
+
+  function clearGlobalAlert() {
+    el.globalAlert.textContent = "";
+    el.globalAlert.className = "alert hidden";
+  }
+
+  function setFeedback(container, message, kind) {
+    container.textContent = message;
+    container.className = `inline-feedback ${kind}`;
+  }
+
+  function clearFeedback(container) {
+    container.textContent = "";
+    container.className = "inline-feedback hidden";
+  }
+
+  function setActiveStep(activeStep) {
+    el.stepperItems.forEach((item) => {
+      const stepNum = Number(item.dataset.step);
+      item.classList.remove("active", "completed");
+      if (stepNum < activeStep) {
+        item.classList.add("completed");
+      } else if (stepNum === activeStep) {
+        item.classList.add("active");
+      }
+    });
+  }
+
+  function setBusy(busy, title = "", subtitle = "") {
+    state.isBusy = busy;
+    el.runAnalysisBtn.disabled = busy;
+    el.uploadCourseBtn.disabled = busy;
+    el.uploadStandardsBtn.disabled = busy;
+    el.resetBtn.disabled = busy;
+    el.recentSelect.disabled = busy;
+    el.refreshAnalysesBtn.disabled = busy;
+    el.modeButtons.forEach((btn) => {
+      btn.disabled = busy;
+    });
+
+    if (busy) {
+      el.loadingTitle.textContent = title || "Processing…";
+      el.loadingSubtitle.textContent = subtitle || "Please wait while the backend completes this step.";
+      el.loadingPanel.classList.remove("hidden");
+    } else {
+      el.loadingPanel.classList.add("hidden");
+    }
+  }
+
+  async function parseApiResponse(response) {
+    const contentType = (response.headers.get("content-type") || "").toLowerCase();
+    let payload = null;
+    if (contentType.includes("application/json")) {
+      try {
+        payload = await response.json();
+      } catch (_err) {
+        throw new Error(`Invalid JSON response from server (HTTP ${response.status}).`);
+      }
+    } else {
+      const text = await response.text();
+      if (!response.ok) {
+        throw new Error(text || `Request failed with HTTP ${response.status}.`);
+      }
+      throw new Error("Unexpected non-JSON response received from API.");
+    }
+
+    if (!response.ok) {
+      const detail = (payload && (payload.detail || payload.message || payload.error)) || `HTTP ${response.status}`;
+      const error = new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+      error.status = response.status;
+      error.payload = payload;
+      throw error;
+    }
+
+    return payload;
+  }
+
+  async function checkHealth() {
+    try {
+      const resp = await fetch(`${API_BASE}/health`);
+      const data = await parseApiResponse(resp);
+      if (data.status === "ok") {
+        el.healthPill.className = "health-pill health-ok";
+        el.healthPill.textContent = `Connected • ${data.active_provider || "ready"} • ${data.chroma_collection || "chroma"}`;
+      } else {
+        el.healthPill.className = "health-pill health-error";
+        el.healthPill.textContent = `Degraded • ${data.error || "Check backend config"}`;
+      }
+    } catch (err) {
+      el.healthPill.className = "health-pill health-error";
+      el.healthPill.textContent = `Backend unavailable (${err.message})`;
+    }
+  }
+
+  async function loadRecentAnalyses() {
+    try {
+      const resp = await fetch(`${API_BASE}/api/v1/analyses`);
+      const data = await parseApiResponse(resp);
+      const existingVal = el.recentSelect.value;
+      el.recentSelect.innerHTML = '<option value="">Select a saved analysis…</option>';
+      (data.analyses || []).forEach((item) => {
+        const opt = document.createElement("option");
+        opt.value = item.analysis_id;
+        const pct = typeof item.coverage_percentage === "number" ? `${item.coverage_percentage.toFixed(1)}%` : "—";
+        opt.textContent = `${item.course_id} • ${item.execution_status} (${pct}) — ${item.analysis_id}`;
+        el.recentSelect.appendChild(opt);
+      });
+      if (existingVal) {
+        el.recentSelect.value = existingVal;
+      }
+    } catch (_err) {
+      // Non-fatal: history dropdown stays at default option
+    }
+  }
+
+  function validateSelectedFile(fileInput, label, expectedMode) {
+    const file = fileInput.files && fileInput.files[0];
+    const expectedExt = expectedMode === "docx" ? ".docx" : ".pdf";
+    const expectedLabel = expectedMode === "docx" ? "Word (.docx)" : "PDF (.pdf)";
+    if (!file) {
+      throw new Error(`Please choose a ${label} ${expectedLabel} file first.`);
+    }
+    if (!file.name.toLowerCase().endsWith(expectedExt)) {
+      throw new Error(`Unsupported file '${file.name}'. Please select a ${expectedLabel} file.`);
+    }
+    if (file.size === 0) {
+      throw new Error(`Selected file '${file.name}' is empty (0 bytes).`);
+    }
+    return file;
+  }
+
+  function clearCoursePreparedState() {
+    state.courseUploaded = null;
+    state.courseIndexedMeta = null;
+    el.courseUploadBadge.classList.add("hidden");
+    clearFeedback(el.courseUploadFeedback);
+  }
+
+  function clearStandardsPreparedState() {
+    state.standardsUploaded = null;
+    state.standardsParsedMeta = null;
+    state.standardMetaById = {};
+    el.standardsUploadBadge.classList.add("hidden");
+    clearFeedback(el.standardsUploadFeedback);
+  }
+
+  function setInputMode(target, mode) {
+    if (state.isBusy) return;
+    const isCourse = target === "course";
+    if (isCourse) {
+      state.courseMode = mode;
+      clearCoursePreparedState();
+      el.courseFileInput.value = "";
+      el.courseFileName.textContent = "No file selected";
+      const isText = mode === "text";
+      el.courseFilePanel.classList.toggle("hidden", isText);
+      el.courseTextPanel.classList.toggle("hidden", !isText);
+      if (mode === "docx") {
+        el.courseFileInput.accept = ".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        el.courseUploadHelp.textContent = "Upload a course syllabus, lesson guide, or curriculum unit Word (.docx) file.";
+        el.courseFileDropTitle.textContent = "Choose Course Word (.docx)";
+        el.uploadCourseBtn.textContent = "Upload Course Word (.docx)";
+      } else if (mode === "text") {
+        el.uploadCourseBtn.textContent = "Index Course Text";
+      } else {
+        el.courseFileInput.accept = ".pdf,application/pdf";
+        el.courseUploadHelp.textContent = "Upload a course syllabus, lesson guide, or curriculum unit PDF.";
+        el.courseFileDropTitle.textContent = "Choose Course PDF";
+        el.uploadCourseBtn.textContent = "Upload Course PDF";
+      }
+    } else {
+      state.standardsMode = mode;
+      clearStandardsPreparedState();
+      el.standardsFileInput.value = "";
+      el.standardsFileName.textContent = "No file selected";
+      const isText = mode === "text";
+      el.standardsFilePanel.classList.toggle("hidden", isText);
+      el.standardsTextPanel.classList.toggle("hidden", !isText);
+      if (mode === "docx") {
+        el.standardsFileInput.accept = ".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        el.standardsUploadHelp.textContent = "Upload the target educational standards framework Word (.docx) file.";
+        el.standardsFileDropTitle.textContent = "Choose Standards Word (.docx)";
+        el.uploadStandardsBtn.textContent = "Upload Standards Word (.docx)";
+      } else if (mode === "text") {
+        el.uploadStandardsBtn.textContent = "Parse Standards Text";
+      } else {
+        el.standardsFileInput.accept = ".pdf,application/pdf";
+        el.standardsUploadHelp.textContent = "Upload the target educational standards framework PDF.";
+        el.standardsFileDropTitle.textContent = "Choose Standards PDF";
+        el.uploadStandardsBtn.textContent = "Upload Standards PDF";
+      }
+    }
+
+    el.modeButtons.forEach((btn) => {
+      if (btn.dataset.target === target) {
+        const active = btn.dataset.mode === mode;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+      }
+    });
+    updateReadinessSummary();
+  }
+
+  function isCoursePreparedForCurrentInput(courseId) {
+    if (!state.courseUploaded || !state.courseIndexedMeta) return false;
+    if (state.courseIndexedMeta.mode !== state.courseMode) return false;
+    if (state.courseIndexedMeta.courseId !== courseId) return false;
+    if (state.courseMode === "text") {
+      return state.courseIndexedMeta.text === el.courseTextInput.value.trim();
+    }
+    return true;
+  }
+
+  function isStandardsPreparedForCurrentInput() {
+    if (!state.standardsUploaded || !state.standardsParsedMeta) return false;
+    if (state.standardsParsedMeta.mode !== state.standardsMode) return false;
+    if (state.standardsMode === "text") {
+      return state.standardsParsedMeta.text === el.standardsTextInput.value.trim();
+    }
+    return true;
+  }
+
+  async function submitCourseInput() {
+    clearGlobalAlert();
+    clearFeedback(el.courseUploadFeedback);
+    const courseId = el.courseIdInput.value.trim();
+    if (!courseId) {
+      const msg = "Please enter a Course ID before indexing course content.";
+      setFeedback(el.courseUploadFeedback, msg, "error");
+      el.courseIdInput.focus();
+      throw new Error(msg);
+    }
+
+    if (state.courseMode === "text") {
+      const rawText = el.courseTextInput.value.trim();
+      if (!rawText) {
+        const msg = "Pasted course text cannot be empty.";
+        setFeedback(el.courseUploadFeedback, msg, "error");
+        el.courseTextInput.focus();
+        throw new Error(msg);
+      }
+
+      setBusy(true, "Indexing pasted course text…", `Chunking and embedding text for ${courseId}.`);
+      try {
+        const resp = await fetch(`${API_BASE}/api/v1/courses/text`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ course_id: courseId, text: rawText }),
+        });
+        const data = await parseApiResponse(resp);
+        state.courseUploaded = data;
+        state.courseIndexedMeta = { mode: "text", courseId: data.course_id, text: rawText };
+        el.courseUploadBadge.textContent =
+          data.status === "skipped" ? "Already Indexed" : `v${data.document_version || 1} • ${data.chunks_indexed} chunks`;
+        el.courseUploadBadge.classList.remove("hidden");
+
+        const msg =
+          data.status === "skipped"
+            ? `Course '${data.course_id}' already has this pasted content indexed (${data.reason || "duplicate"}).`
+            : `Indexed pasted course text for '${data.course_id}' (${data.chunks_indexed} chunks, version ${data.document_version || 1}).`;
+        setFeedback(el.courseUploadFeedback, msg, "success");
+        updateReadinessSummary();
+        return data;
+      } catch (err) {
+        clearCoursePreparedState();
+        setFeedback(el.courseUploadFeedback, err.message, "error");
+        throw err;
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    const file = validateSelectedFile(el.courseFileInput, "course content", state.courseMode);
+    const formData = new FormData();
+    formData.append("course_id", courseId);
+    formData.append("file", file);
+
+    setBusy(true, "Uploading & indexing course document…", `Processing ${file.name} for ${courseId}.`);
+    try {
+      const resp = await fetch(`${API_BASE}/api/v1/courses/upload`, {
+        method: "POST",
+        body: formData,
+      });
+      const data = await parseApiResponse(resp);
+      state.courseUploaded = data;
+      state.courseIndexedMeta = { mode: state.courseMode, courseId: data.course_id };
+      el.courseUploadBadge.textContent =
+        data.status === "skipped" ? "Already Indexed" : `v${data.document_version || 1} • ${data.chunks_indexed} chunks`;
+      el.courseUploadBadge.classList.remove("hidden");
+
+      const msg =
+        data.status === "skipped"
+          ? `Course '${data.course_id}' already has '${data.filename || file.name}' indexed (${data.reason || "duplicate"}).`
+          : `Indexed '${data.filename || file.name}' for '${data.course_id}' (${data.chunks_indexed} chunks, version ${data.document_version || 1}).`;
+      setFeedback(el.courseUploadFeedback, msg, "success");
+      updateReadinessSummary();
+      return data;
+    } catch (err) {
+      clearCoursePreparedState();
+      setFeedback(el.courseUploadFeedback, err.message, "error");
+      throw err;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitStandardsInput() {
+    clearGlobalAlert();
+    clearFeedback(el.standardsUploadFeedback);
+
+    if (state.standardsMode === "text") {
+      const rawText = el.standardsTextInput.value.trim();
+      if (!rawText) {
+        const msg = "Pasted standards text cannot be empty.";
+        setFeedback(el.standardsUploadFeedback, msg, "error");
+        el.standardsTextInput.focus();
+        throw new Error(msg);
+      }
+
+      setBusy(true, "Parsing pasted standards text…", "Extracting structured educational standards.");
+      try {
+        const resp = await fetch(`${API_BASE}/api/v1/standards/text`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: rawText }),
+        });
+        const data = await parseApiResponse(resp);
+        state.standardsUploaded = data;
+        state.standardsParsedMeta = { mode: "text", text: rawText };
+        state.standardMetaById = {};
+        (data.standards || []).forEach((s) => {
+          if (s.standard_id) state.standardMetaById[s.standard_id] = s;
+          if (s.record_id) state.standardMetaById[s.record_id] = s;
+        });
+
+        el.standardsUploadBadge.textContent = `${data.total_parsed} standards`;
+        el.standardsUploadBadge.classList.remove("hidden");
+        setFeedback(
+          el.standardsUploadFeedback,
+          `Parsed ${data.total_parsed} standards from pasted text.`,
+          "success"
+        );
+        updateReadinessSummary();
+        return data;
+      } catch (err) {
+        clearStandardsPreparedState();
+        setFeedback(el.standardsUploadFeedback, err.message, "error");
+        throw err;
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    const file = validateSelectedFile(el.standardsFileInput, "target standards", state.standardsMode);
+    const formData = new FormData();
+    formData.append("file", file);
+
+    setBusy(true, "Uploading & parsing standards document…", `Extracting standards from ${file.name}.`);
+    try {
+      const resp = await fetch(`${API_BASE}/api/v1/standards/upload`, {
+        method: "POST",
+        body: formData,
+      });
+      const data = await parseApiResponse(resp);
+      state.standardsUploaded = data;
+      state.standardsParsedMeta = { mode: state.standardsMode };
+      state.standardMetaById = {};
+      (data.standards || []).forEach((s) => {
+        if (s.standard_id) state.standardMetaById[s.standard_id] = s;
+        if (s.record_id) state.standardMetaById[s.record_id] = s;
+      });
+
+      el.standardsUploadBadge.textContent = `${data.total_parsed} standards`;
+      el.standardsUploadBadge.classList.remove("hidden");
+      setFeedback(
+        el.standardsUploadFeedback,
+        `Parsed ${data.total_parsed} standards from '${data.source_document}'.`,
+        "success"
+      );
+      updateReadinessSummary();
+      return data;
+    } catch (err) {
+      clearStandardsPreparedState();
+      setFeedback(el.standardsUploadFeedback, err.message, "error");
+      throw err;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function updateReadinessSummary() {
+    const courseId = el.courseIdInput.value.trim();
+    const courseReady = Boolean(courseId && isCoursePreparedForCurrentInput(courseId));
+    const stdReady = isStandardsPreparedForCurrentInput();
+
+    if (courseReady && stdReady) {
+      el.runReadinessText.textContent = `Ready to analyze '${state.courseUploaded.course_id}' against ${state.standardsUploaded.total_parsed} parsed standards.`;
+      setActiveStep(2);
+    } else if (courseReady || stdReady) {
+      el.runReadinessText.textContent = "Complete both Course Content (Input A) and Target Standards (Input B) before running analysis.";
+      setActiveStep(1);
+    } else {
+      el.runReadinessText.textContent = "Provide both Course Content and Target Standards (PDF, Word .docx, or pasted text) and enter a Course ID to run gap analysis.";
+      setActiveStep(1);
+    }
+  }
+
+  async function handleRunAnalysis() {
+    if (state.isBusy) return;
+    clearGlobalAlert();
+    el.failurePanel.classList.add("hidden");
+
+    const courseId = el.courseIdInput.value.trim();
+    if (!courseId) {
+      showGlobalAlert("Please enter a Course ID before running analysis.", "error");
+      el.courseIdInput.focus();
+      return;
+    }
+
+    try {
+      if (!isCoursePreparedForCurrentInput(courseId)) {
+        await submitCourseInput();
+      }
+      if (!isStandardsPreparedForCurrentInput()) {
+        await submitStandardsInput();
+      }
+
+      if (!isCoursePreparedForCurrentInput(courseId) || !isStandardsPreparedForCurrentInput()) {
+        showGlobalAlert("Please provide both Course Content (Input A) and Target Standards (Input B) first.", "error");
+        return;
+      }
+
+      setActiveStep(2);
+      setBusy(
+        true,
+        "Running curriculum gap analysis…",
+        `Evaluating '${state.courseUploaded.course_id || courseId}' against ${state.standardsUploaded.total_parsed} target standards.`
+      );
+
+      const resp = await fetch(`${API_BASE}/api/v1/analyses`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ course_id: state.courseUploaded.course_id || courseId }),
+      });
+      const result = await parseApiResponse(resp);
+      renderAnalysisResult(result);
+      await loadRecentAnalyses();
+    } catch (err) {
+      if (err.payload && err.payload.execution_status === "FAILED") {
+        renderExecutionFailure(
+          err.payload.analysis_id || "",
+          err.payload.detail || err.message
+        );
+      } else {
+        showGlobalAlert(`Analysis failed: ${err.message}`, "error");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function fetchAnalysisById(analysisId) {
+    if (!analysisId || state.isBusy) return;
+    clearGlobalAlert();
+    setBusy(true, "Loading analysis result…", `Fetching run ${analysisId}.`);
+    try {
+      const resp = await fetch(`${API_BASE}/api/v1/analyses/${encodeURIComponent(analysisId)}`);
+      const result = await parseApiResponse(resp);
+      renderAnalysisResult(result);
+    } catch (err) {
+      showGlobalAlert(`Could not load analysis '${analysisId}': ${err.message}`, "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function renderExecutionFailure(analysisId, message) {
+    el.resultsSection.classList.add("hidden");
+    el.failureAnalysisId.textContent = analysisId ? `Run ID: ${analysisId}` : "";
+    el.failureMessage.textContent = message || "An unexpected backend error interrupted the analysis.";
+    el.failurePanel.classList.remove("hidden");
+    setActiveStep(2);
+  }
+
+  function statusBadgeHtml(comp) {
+    const isFailed = comp.evaluation_status === "FAILED" || !comp.status;
+    if (isFailed) {
+      return '<span class="status-badge badge-failed">Failed / Incomplete</span>';
+    }
+    switch (comp.status) {
+      case "Covered":
+        return '<span class="status-badge badge-covered">Covered</span>';
+      case "Partially Covered":
+        return '<span class="status-badge badge-partial">Partially Covered</span>';
+      case "Gap":
+        return '<span class="status-badge badge-gap">Gap</span>';
+      default:
+        return `<span class="status-badge badge-no-evidence">${escapeHtml(comp.status)}</span>`;
+    }
+  }
+
+  function cardStatusClass(comp) {
+    if (comp.evaluation_status === "FAILED" || !comp.status) return "status-failed";
+    switch (comp.status) {
+      case "Covered":
+        return "status-covered";
+      case "Partially Covered":
+        return "status-partial";
+      case "Gap":
+        return "status-gap";
+      default:
+        return "status-no-evidence";
+    }
+  }
+
+  function execBadgeHtml(status) {
+    if (status === "COMPLETED") {
+      return '<span class="status-badge badge-covered">Completed</span>';
+    }
+    if (status === "COMPLETED_WITH_FAILURES") {
+      return '<span class="status-badge badge-partial">Completed with Failures</span>';
+    }
+    return '<span class="status-badge badge-failed">Failed</span>';
+  }
+
+  function renderAnalysisResult(result) {
+    state.currentAnalysis = result;
+
+    if (result.execution_status === "FAILED" && !result.report) {
+      renderExecutionFailure(result.analysis_id, result.error_message || "Analysis execution failed.");
+      return;
+    }
+
+    const report = result.report;
+    if (!report) {
+      renderExecutionFailure(result.analysis_id, "No report data was returned by the backend.");
+      return;
+    }
+
+    el.failurePanel.classList.add("hidden");
+    el.resultsSection.classList.remove("hidden");
+    setActiveStep(4);
+
+    // Header & Metadata
+    el.resultCourseId.textContent = report.course_id || result.course_id;
+    el.resultAnalysisId.textContent = result.analysis_id;
+    el.resultModelUsed.textContent = report.model_used || "—";
+    el.resultGeneratedAt.textContent = report.generated_at
+      ? new Date(report.generated_at).toLocaleString()
+      : "—";
+    el.resultExecBadge.innerHTML = execBadgeHtml(result.execution_status);
+
+    // Incomplete Evaluation Banner (strictly separates failed evaluations from curriculum gaps)
+    if (result.is_incomplete || report.is_incomplete || (report.failed_count || 0) > 0) {
+      el.incompleteBanner.textContent =
+        `Incomplete Evaluation: ${report.failed_count} standard(s) failed technical evaluation and are marked ` +
+        `"Failed / Incomplete". They are excluded from coverage percentage (${report.coverage_percentage.toFixed(1)}% ` +
+        `over ${report.evaluated_count} evaluated standards), Prioritized Gaps, and Recommendations.`;
+      el.incompleteBanner.classList.remove("hidden");
+    } else {
+      el.incompleteBanner.classList.add("hidden");
+      el.incompleteBanner.textContent = "";
+    }
+
+    // Export Buttons
+    if (result.exports && result.exports.json_url && result.exports.csv_url) {
+      el.downloadJsonBtn.href = `${API_BASE}${result.exports.json_url}`;
+      el.downloadJsonBtn.setAttribute("download", result.exports.json_filename || "report.json");
+      el.downloadJsonBtn.classList.remove("disabled");
+
+      el.downloadCsvBtn.href = `${API_BASE}${result.exports.csv_url}`;
+      el.downloadCsvBtn.setAttribute("download", result.exports.csv_filename || "report.csv");
+      el.downloadCsvBtn.classList.remove("disabled");
+    } else {
+      el.downloadJsonBtn.href = "#";
+      el.downloadJsonBtn.classList.add("disabled");
+      el.downloadCsvBtn.href = "#";
+      el.downloadCsvBtn.classList.add("disabled");
+    }
+
+    // KPI Cards
+    el.kpiCoveragePct.textContent = `${Number(report.coverage_percentage || 0).toFixed(1)}%`;
+    el.kpiTotal.textContent = String(report.total_standards ?? 0);
+    el.kpiEvaluatedSub.textContent = `${report.evaluated_count ?? 0} evaluated`;
+    el.kpiCovered.textContent = String(report.covered_count ?? 0);
+    el.kpiPartial.textContent = String(report.partially_covered_count ?? 0);
+    el.kpiGap.textContent = String(report.gap_count ?? 0);
+    el.kpiNoEvidence.textContent = String(report.no_evidence_count ?? 0);
+
+    const failedCnt = Number(report.failed_count ?? 0);
+    if (failedCnt > 0) {
+      el.kpiFailed.textContent = String(failedCnt);
+      el.kpiFailedCard.classList.remove("hidden");
+    } else {
+      el.kpiFailedCard.classList.add("hidden");
+    }
+
+    // Tab counts
+    const matrix = report.coverage_matrix || [];
+    const gaps = report.prioritized_gaps || [];
+    const recs = report.recommendations || [];
+    el.tabCountMatrix.textContent = String(matrix.length);
+    el.tabCountGaps.textContent = String(gaps.length);
+    el.tabCountRecs.textContent = String(recs.length);
+    el.tabCountEvidence.textContent = String(matrix.length);
+
+    renderCoverageMatrix();
+    renderPrioritizedGaps();
+    renderRecommendations(recs);
+    renderEvidenceProvenance(matrix);
+  }
+
+  function renderCoverageMatrix() {
+    const report = state.currentAnalysis && state.currentAnalysis.report;
+    if (!report) return;
+    const matrix = report.coverage_matrix || [];
+    const statusFilter = el.matrixStatusFilter.value;
+    const search = el.matrixSearchInput.value.trim().toLowerCase();
+
+    const filtered = matrix.filter((comp) => {
+      const isFailed = comp.evaluation_status === "FAILED" || !comp.status;
+      if (statusFilter === "FAILED") {
+        if (!isFailed) return false;
+      } else if (statusFilter !== "ALL") {
+        if (isFailed || comp.status !== statusFilter) return false;
+      }
+      if (search) {
+        const hay = `${comp.standard_id || ""} ${comp.title || ""} ${comp.concept || ""} ${comp.explanation || ""}`.toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+
+    el.matrixFilterSummary.textContent = `Showing ${filtered.length} of ${matrix.length} standards`;
+
+    if (filtered.length === 0) {
+      el.coverageMatrixList.innerHTML = '<div class="empty-state">No standards match the selected filter.</div>';
+      return;
+    }
+
+    el.coverageMatrixList.innerHTML = filtered
+      .map((comp) => {
+        const titleStr = comp.standard_id || comp.title || comp.concept || comp.record_id;
+        const subtitle = comp.title && comp.title !== titleStr ? ` — ${comp.title}` : "";
+        const conceptStr = comp.concept || "General Domain";
+        const isFailed = comp.evaluation_status === "FAILED" || !comp.status;
+
+        let aspectsHtml = "";
+        if (!isFailed) {
+          if (comp.supported_aspects && comp.supported_aspects.length > 0) {
+            const pills = comp.supported_aspects
+              .map((a) => `<span class="pill pill-supported">${escapeHtml(a)}</span>`)
+              .join("");
+            aspectsHtml += `<div class="item-sub-label">Supported Aspects</div><div class="pill-list">${pills}</div>`;
+          }
+          if (comp.missing_aspects && comp.missing_aspects.length > 0) {
+            const pills = comp.missing_aspects
+              .map((a) => `<span class="pill pill-missing">${escapeHtml(a)}</span>`)
+              .join("");
+            aspectsHtml += `<div class="item-sub-label">Missing Aspects</div><div class="pill-list">${pills}</div>`;
+          }
+        }
+
+        return `
+          <article class="item-card ${cardStatusClass(comp)}">
+            <div class="item-card-header">
+              <div>
+                <div class="item-id">${escapeHtml(titleStr)}${escapeHtml(subtitle)}</div>
+                <div class="item-concept">${escapeHtml(conceptStr)}</div>
+              </div>
+              <div>${statusBadgeHtml(comp)}</div>
+            </div>
+            <div class="item-body">
+              <div><strong>Evaluation Rationale:</strong> ${escapeHtml(comp.explanation || "")}</div>
+              ${aspectsHtml}
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+  }
+
+  function renderPrioritizedGaps() {
+    const report = state.currentAnalysis && state.currentAnalysis.report;
+    if (!report) return;
+    const gaps = report.prioritized_gaps || [];
+    const priorityFilter = el.gapsPriorityFilter.value;
+
+    const filtered = gaps.filter((gap) => {
+      if (priorityFilter === "ALL") return true;
+      return (gap.priority || "").toLowerCase() === priorityFilter.toLowerCase();
+    });
+
+    el.gapsFilterSummary.textContent = `Showing ${filtered.length} of ${gaps.length} prioritized gaps`;
+
+    if (filtered.length === 0) {
+      el.prioritizedGapsList.innerHTML =
+        gaps.length === 0
+          ? '<div class="empty-state">No genuine curriculum gaps identified for evaluated standards.</div>'
+          : '<div class="empty-state">No curriculum gaps match the selected priority filter.</div>';
+      return;
+    }
+
+    el.prioritizedGapsList.innerHTML = filtered
+      .map((gap) => {
+        const prioLower = (gap.priority || "medium").toLowerCase();
+        const prioClass =
+          prioLower === "high" ? "priority-high" : prioLower === "low" ? "priority-low" : "priority-medium";
+        const missingHtml =
+          gap.missing_aspects && gap.missing_aspects.length > 0
+            ? `<div class="item-sub-label">Missing Learning Requirements</div>
+               <div class="pill-list">${gap.missing_aspects
+                 .map((m) => `<span class="pill pill-missing">${escapeHtml(m)}</span>`)
+                 .join("")}</div>`
+            : "";
+
+        return `
+          <article class="item-card ${prioLower === "high" ? "status-gap" : "status-partial"}">
+            <div class="item-card-header">
+              <div class="item-id">${escapeHtml(gap.standard_id)}</div>
+              <span class="status-badge ${prioClass}">${escapeHtml(gap.priority)} Priority</span>
+            </div>
+            <div class="item-body">
+              <div><strong>Explanation:</strong> ${escapeHtml(gap.pedagogical_rationale || "")}</div>
+              ${missingHtml}
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+  }
+
+  function renderRecommendations(recs) {
+    if (!recs || recs.length === 0) {
+      el.recommendationsList.innerHTML =
+        '<div class="empty-state">No recommendations returned for this analysis.</div>';
+      return;
+    }
+
+    el.recommendationsList.innerHTML = recs
+      .map((rec) => {
+        const effortLower = (rec.estimated_effort || "medium").toLowerCase();
+        const effortClass =
+          effortLower === "high" ? "priority-high" : effortLower === "low" ? "badge-covered" : "priority-medium";
+        const targetPills = (rec.target_standards || [])
+          .map((t) => `<span class="pill pill-standard">${escapeHtml(t)}</span>`)
+          .join("");
+        const topicPills = (rec.suggested_topics || [])
+          .map((t) => `<span class="pill pill-topic">${escapeHtml(t)}</span>`)
+          .join("");
+
+        return `
+          <article class="item-card">
+            <div class="item-card-header">
+              <div class="item-id">${escapeHtml(rec.recommendation_id)}: ${escapeHtml(rec.title)}</div>
+              <span class="status-badge ${effortClass}">${escapeHtml(rec.estimated_effort)} Effort</span>
+            </div>
+            <div class="item-body">
+              <div><strong>Action Plan:</strong> ${escapeHtml(rec.action_plan || "")}</div>
+              ${
+                targetPills
+                  ? `<div class="item-sub-label">Target Standards</div><div class="pill-list">${targetPills}</div>`
+                  : ""
+              }
+              ${
+                topicPills
+                  ? `<div class="item-sub-label">Suggested Learning Topics</div><div class="pill-list">${topicPills}</div>`
+                  : ""
+              }
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+  }
+
+  function renderEvidenceProvenance(matrix) {
+    const distinctChunks = new Set();
+    matrix.forEach((comp) => {
+      (comp.cited_chunk_ids || []).forEach((cid) => distinctChunks.add(cid));
+    });
+
+    const courseSourceName = state.courseUploaded && state.courseUploaded.filename
+      ? state.courseUploaded.filename
+      : null;
+
+    el.evidenceSummaryBar.textContent =
+      distinctChunks.size > 0
+        ? `${distinctChunks.size} distinct course evidence chunk(s) cited across ${matrix.length} standards.`
+        : "No supporting course evidence chunks were cited across the evaluated standards.";
+
+    if (!matrix || matrix.length === 0) {
+      el.evidenceTableBody.innerHTML =
+        '<tr><td colspan="5" class="empty-state">No standard provenance records available.</td></tr>';
+      return;
+    }
+
+    el.evidenceTableBody.innerHTML = matrix
+      .map((comp) => {
+        const stdLabel = comp.standard_id || comp.title || comp.record_id;
+        const cids = comp.cited_chunk_ids || [];
+        const chunksHtml =
+          cids.length > 0
+            ? `<div class="pill-list">${cids.map((cid) => `<span class="pill pill-chunk">${escapeHtml(cid)}</span>`).join("")}</div>`
+            : '<span class="meta-mono">None</span>';
+
+        // Resolve optional source/page metadata when available without inventing fields
+        const stdMeta = state.standardMetaById[comp.standard_id] || state.standardMetaById[comp.record_id] || null;
+        const sourceParts = [];
+        if (cids.length > 0 && courseSourceName) {
+          sourceParts.push(`Course: ${courseSourceName}`);
+        }
+        if (stdMeta && stdMeta.source_document) {
+          const pageSuffix = stdMeta.source_page ? ` (p. ${stdMeta.source_page})` : "";
+          sourceParts.push(`Standard: ${stdMeta.source_document}${pageSuffix}`);
+        }
+        const sourceCell =
+          sourceParts.length > 0
+            ? sourceParts.map((p) => `<div>${escapeHtml(p)}</div>`).join("")
+            : '<span class="meta-mono">See JSON/CSV export</span>';
+
+        const isFailed = comp.evaluation_status === "FAILED" || !comp.status;
+        const explanationText = isFailed
+          ? `Evaluation failed (${comp.explanation || "technical error"}); no evidence provenance recorded.`
+          : comp.explanation || "";
+
+        return `
+          <tr>
+            <td><strong>${escapeHtml(stdLabel)}</strong></td>
+            <td>${statusBadgeHtml(comp)}</td>
+            <td>${chunksHtml}</td>
+            <td>${sourceCell}</td>
+            <td>${escapeHtml(explanationText)}</td>
+          </tr>
+        `;
+      })
+      .join("");
+  }
+
+  function resetAll() {
+    if (state.isBusy) return;
+    clearGlobalAlert();
+    state.currentAnalysis = null;
+
+    el.courseIdInput.value = "";
+    el.courseTextInput.value = "";
+    el.standardsTextInput.value = "";
+
+    setInputMode("course", "pdf");
+    setInputMode("standards", "pdf");
+
+    el.recentSelect.value = "";
+    el.failurePanel.classList.add("hidden");
+    el.resultsSection.classList.add("hidden");
+    updateReadinessSummary();
+  }
+
+  // Event Listeners
+  el.modeButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setInputMode(btn.dataset.target, btn.dataset.mode);
+    });
+  });
+
+  el.courseFileInput.addEventListener("change", () => {
+    const file = el.courseFileInput.files && el.courseFileInput.files[0];
+    el.courseFileName.textContent = file ? `${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)` : "No file selected";
+    clearCoursePreparedState();
+    updateReadinessSummary();
+  });
+
+  el.standardsFileInput.addEventListener("change", () => {
+    const file = el.standardsFileInput.files && el.standardsFileInput.files[0];
+    el.standardsFileName.textContent = file ? `${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)` : "No file selected";
+    clearStandardsPreparedState();
+    updateReadinessSummary();
+  });
+
+  el.courseIdInput.addEventListener("input", () => {
+    if (state.courseIndexedMeta && state.courseIndexedMeta.courseId !== el.courseIdInput.value.trim()) {
+      clearCoursePreparedState();
+    }
+    updateReadinessSummary();
+  });
+
+  el.courseTextInput.addEventListener("input", () => {
+    clearCoursePreparedState();
+    updateReadinessSummary();
+  });
+
+  el.standardsTextInput.addEventListener("input", () => {
+    clearStandardsPreparedState();
+    updateReadinessSummary();
+  });
+
+  el.uploadCourseBtn.addEventListener("click", () => {
+    submitCourseInput().catch(() => {});
+  });
+
+  el.uploadStandardsBtn.addEventListener("click", () => {
+    submitStandardsInput().catch(() => {});
+  });
+
+  el.runAnalysisBtn.addEventListener("click", handleRunAnalysis);
+  el.resetBtn.addEventListener("click", resetAll);
+
+  el.refreshAnalysesBtn.addEventListener("click", loadRecentAnalyses);
+  el.recentSelect.addEventListener("change", () => {
+    if (el.recentSelect.value) {
+      fetchAnalysisById(el.recentSelect.value);
+    }
+  });
+
+  el.matrixStatusFilter.addEventListener("change", renderCoverageMatrix);
+  el.matrixSearchInput.addEventListener("input", renderCoverageMatrix);
+  el.gapsPriorityFilter.addEventListener("change", renderPrioritizedGaps);
+
+  el.tabButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetId = btn.dataset.tab;
+      el.tabButtons.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      el.tabPanels.forEach((panel) => {
+        const match = panel.id === targetId;
+        panel.classList.toggle("active", match);
+        panel.classList.toggle("hidden", !match);
+      });
+    });
+  });
+
+  // Initialize
+  checkHealth();
+  loadRecentAnalyses();
+  updateReadinessSummary();
+})();
+  </script>
 </body>
 </html>

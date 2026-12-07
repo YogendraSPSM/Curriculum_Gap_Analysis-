@@ -389,7 +389,7 @@ def test_inline_pasted_analysis_and_frontend_three_mode_contract(api_client_env)
     assert a_resp.status_code == 200
     assert a_resp.json()["execution_status"] == "COMPLETED"
 
-    # Verify updated frontend HTML/CSS/JS assets expose all 3 input modes + table layout rules
+    # Verify standalone frontend/index.html exposes all 3 input modes, endpoints, and table layout rules
     html = client.get("/").text
     for marker in (
         'data-target="course" data-mode="pdf"',
@@ -401,20 +401,15 @@ def test_inline_pasted_analysis_and_frontend_three_mode_contract(api_client_env)
         'id="course-text-input"',
         'id="standards-text-input"',
         'class="col-explanation"',
-    ):
-        assert marker in html
-
-    js = client.get("/js/app.js").text
-    for marker in (
         "/api/v1/courses/text",
         "/api/v1/standards/text",
         "/api/v1/courses/upload",
         "/api/v1/standards/upload",
         "isCoursePreparedForCurrentInput",
         "isStandardsPreparedForCurrentInput",
+        ".mode-selector",
+        ".textarea-input",
+        "table-layout: fixed",
+        ".col-explanation",
     ):
-        assert marker in js
-
-    css = client.get("/css/style.css").text
-    for marker in (".mode-selector", ".textarea-input", "table-layout: fixed", ".col-explanation"):
-        assert marker in css
+        assert marker in html

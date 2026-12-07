@@ -1,4 +1,4 @@
-"""Shared orchestration logic reused by both the Streamlit UI and FastAPI backend.
+"""Shared orchestration logic for the FastAPI backend.
 
 Centralizes document upload staging/validation, course indexing, standards parsing,
 LangGraph gap analysis execution, and JSON/CSV report exporting without duplicating

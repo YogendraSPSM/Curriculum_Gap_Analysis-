@@ -6,7 +6,7 @@ Tests:
   3. Target standards PDF upload (Grade 5 ELA & Math from Inputs/) and validation errors
   4. Starting curriculum gap analysis, retrieving results, and downloading JSON/CSV reports
   5. Separation of failed evaluations & MCP failures from genuine curriculum gaps
-  6. Streamlit app compatibility smoke check
+  6. CORS middleware configuration for local dev and AWS deployment origins
 """
 
 from __future__ import annotations
@@ -445,15 +445,84 @@ def test_workflow_mcp_failure_returns_502_and_failed_status(isolated_api_env, mo
 
 
 # ============================================================================
-# 5. Streamlit Compatibility Smoke Verification
+# 6. CORS Configuration Verification (Local Dev & AWS Environment Origins)
 # ============================================================================
 
-def test_streamlit_app_renders_cleanly():
-    from streamlit.testing.v1 import AppTest
+def test_cors_local_default_origins_and_disallowed_origin_rejection(isolated_api_env):
+    client, _, _, _, _ = isolated_api_env
 
-    app_path = Path(__file__).resolve().parent.parent / "app.py"
-    at = AppTest.from_file(str(app_path), default_timeout=30)
-    at.run()
-    assert not at.exception
-    assert len(at.text_input) >= 1
-    assert at.text_input[0].value == ""
+    # Allowed local origin on simple GET request
+    ok_resp = client.get("/health", headers={"Origin": "http://localhost:8000"})
+    assert ok_resp.status_code == 200
+    assert ok_resp.headers.get("access-control-allow-origin") == "http://localhost:8000"
+    assert ok_resp.headers.get("access-control-allow-credentials") is None
+
+    # Allowed preflight OPTIONS for JSON POST
+    preflight_ok = client.options(
+        "/api/v1/analyses",
+        headers={
+            "Origin": "http://127.0.0.1:8000",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "Content-Type",
+        },
+    )
+    assert preflight_ok.status_code == 200
+    assert preflight_ok.headers.get("access-control-allow-origin") == "http://127.0.0.1:8000"
+    allowed_methods = preflight_ok.headers.get("access-control-allow-methods", "")
+    assert "POST" in allowed_methods
+    assert "GET" in allowed_methods
+    assert "DELETE" not in allowed_methods
+    assert "PUT" not in allowed_methods
+
+    # Disallowed method rejected on preflight
+    preflight_bad_method = client.options(
+        "/api/v1/analyses",
+        headers={
+            "Origin": "http://127.0.0.1:8000",
+            "Access-Control-Request-Method": "DELETE",
+        },
+    )
+    assert preflight_bad_method.status_code == 400
+
+    # Disallowed origin rejected on preflight and omitted from simple GET
+    preflight_bad_origin = client.options(
+        "/api/v1/analyses",
+        headers={
+            "Origin": "https://untrusted.example.com",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert preflight_bad_origin.status_code == 400
+    assert "access-control-allow-origin" not in preflight_bad_origin.headers
+
+    simple_bad_origin = client.get("/health", headers={"Origin": "https://untrusted.example.com"})
+    assert simple_bad_origin.status_code == 200
+    assert "access-control-allow-origin" not in simple_bad_origin.headers
+
+
+def test_cors_aws_env_configuration_and_wildcard_rejection(tmp_path, monkeypatch):
+    monkeypatch.setenv(
+        "CORS_ALLOWED_ORIGINS",
+        "https://d12345.cloudfront.net/, https://atlas.example.com",
+    )
+    assert config.get_cors_allowed_origins() == [
+        "https://d12345.cloudfront.net",
+        "https://atlas.example.com",
+    ]
+
+    app = create_app(
+        uploads_dir=tmp_path / "uploads",
+        reports_dir=tmp_path / "reports",
+    )
+    with TestClient(app) as client:
+        allowed = client.get("/health", headers={"Origin": "https://d12345.cloudfront.net"})
+        assert allowed.status_code == 200
+        assert allowed.headers.get("access-control-allow-origin") == "https://d12345.cloudfront.net"
+
+        blocked = client.get("/health", headers={"Origin": "http://localhost:8000"})
+        assert blocked.status_code == 200
+        assert "access-control-allow-origin" not in blocked.headers
+
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", "*")
+    with pytest.raises(ValueError, match="Wildcard"):
+        config.get_cors_allowed_origins()

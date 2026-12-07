@@ -38,7 +38,7 @@ def create_mcp_server(pipeline: Optional[Any] = None) -> MCPServer:
 
     Args:
         pipeline: Optional shared AtlasRAGPipeline instance. When provided (e.g. in-process
-                  from Streamlit), tools reuse the active vector DB client without lock conflicts.
+                  from the backend), tools reuse the active vector DB client without lock conflicts.
                   When None, tools create and manage their own pipeline instance per call.
     """
 

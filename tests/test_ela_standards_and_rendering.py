@@ -153,21 +153,6 @@ class TestEvidenceEvaluationRules:
 class TestFrontendRenderingCorrections:
     """Tests verifying HTML rendering safety and absence of raw code block leakage."""
 
-    def test_render_html_helper_in_app(self):
-        """Verify render_html helper is defined in app.py and dedents strings cleanly."""
-        app_source = Path("app.py").read_text(encoding="utf-8")
-        assert "def render_html(html_str: str) -> None:" in app_source
-        assert "dedented = textwrap.dedent(html_str).strip()" in app_source
-        assert "st.html(dedented)" in app_source
-
-    def test_app_coverage_matrix_uses_render_html_and_escapes(self):
-        """Verify Coverage Matrix in app.py uses render_html and html.escape."""
-        app_source = Path("app.py").read_text(encoding="utf-8")
-        assert "render_html(card_html)" in app_source
-        assert "render_html(gap_html)" in app_source
-        assert "render_html(rec_html)" in app_source
-        assert "html.escape" in app_source
-
     def test_coverage_matrix_card_html_validity(self):
         """Coverage Matrix card markup escapes special chars and contains balanced HTML tags."""
         comp = StandardComparison(

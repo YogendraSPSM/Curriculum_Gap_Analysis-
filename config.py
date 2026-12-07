@@ -204,3 +204,36 @@ def get_qdrant_collection_name(
     return get_chroma_collection_name(provider=provider, dimensions=dimensions)
 
 
+DEFAULT_CORS_ALLOWED_ORIGINS = [
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+]
+
+
+def parse_cors_origins(raw_origins: object) -> list[str]:
+    """Normalize and validate an explicit list or comma-separated string of CORS origins."""
+    if isinstance(raw_origins, str):
+        candidates = [item.strip() for item in raw_origins.split(",") if item.strip()]
+    else:
+        candidates = [str(item).strip() for item in raw_origins if str(item).strip()]
+
+    normalized: list[str] = []
+    for origin in candidates:
+        clean = origin.rstrip("/")
+        if clean == "*":
+            raise ValueError(
+                "Wildcard '*' is not permitted in CORS_ALLOWED_ORIGINS. Specify explicit origin URLs."
+            )
+        if clean not in normalized:
+            normalized.append(clean)
+    return normalized
+
+
+def get_cors_allowed_origins() -> list[str]:
+    """Return configured CORS origins from CORS_ALLOWED_ORIGINS, or local dev defaults."""
+    raw = os.getenv("CORS_ALLOWED_ORIGINS", "").strip()
+    if raw:
+        return parse_cors_origins(raw)
+    return list(DEFAULT_CORS_ALLOWED_ORIGINS)
+
+
