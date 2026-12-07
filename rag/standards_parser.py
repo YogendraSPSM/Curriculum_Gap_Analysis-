@@ -486,6 +486,9 @@ def parse_standards_file(
         is_pasted=is_pasted
     )
 
+    resolved_page_count = (
+        None if all(p.page_number is None for p in doc.pages) else len(doc.pages)
+    )
     records: List[StandardRecord] = []
     unparsed: List[dict] = []
 
@@ -556,7 +559,7 @@ def parse_standards_file(
             standards=records,
             unparsed_blocks=unparsed,
             source_hash=doc.document_hash,
-            page_count=len(doc.pages),
+            page_count=resolved_page_count,
             standards_with_id=sum(1 for s in records if s.standard_id),
             standards_without_id=sum(1 for s in records if not s.standard_id)
         )
@@ -577,7 +580,7 @@ def parse_standards_file(
             standards=ccss_records,
             unparsed_blocks=unparsed,
             source_hash=doc.document_hash,
-            page_count=len(doc.pages),
+            page_count=resolved_page_count,
             standards_with_id=sum(1 for s in ccss_records if s.standard_id),
             standards_without_id=sum(1 for s in ccss_records if not s.standard_id),
         )
@@ -598,7 +601,7 @@ def parse_standards_file(
             standards=mccrs_records,
             unparsed_blocks=unparsed,
             source_hash=doc.document_hash,
-            page_count=len(doc.pages),
+            page_count=resolved_page_count,
             standards_with_id=sum(1 for s in mccrs_records if s.standard_id),
             standards_without_id=sum(1 for s in mccrs_records if not s.standard_id)
         )

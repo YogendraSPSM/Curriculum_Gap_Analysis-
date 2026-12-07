@@ -16,7 +16,8 @@ htmlcov/
 .ruff_cache/
 .cache/
 
-# Local Qdrant Storage, Runtime Uploads, Reports & Processed Caches
+# Local Vector Storage, Runtime Uploads, Reports & Processed Caches
+data/chroma/
 data/qdrant/*
 !data/qdrant/.gitkeep
 data/uploads/*
@@ -25,6 +26,9 @@ data/reports/*
 !data/reports/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+*.sqlite
+*.sqlite3
+*.db
 
 # Temporary Logs & Artifacts
 *.log
@@ -37,6 +41,8 @@ logs/
 .env.local
 .env.*.local
 !.env.example
+*.pem
+*.key
 
 # IDE and OS
 .vscode/

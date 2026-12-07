@@ -36,15 +36,15 @@ REPORT_GENERATOR_MAX_TOKENS: int = 4096
 REPORT_GENERATOR_SYSTEM_PROMPT = """You are an expert Educational Curriculum Architect and Gap Analysis Specialist.
 Your task is to analyze curriculum evaluation results against target learning standards and synthesize:
 1. Pedagogically prioritized gaps (High, Medium, or Low priority).
-   - High Priority: Core foundational omissions, security/privacy models (e.g. CIA triad), hardware architecture, or prerequisite algorithmic competencies with major omissions.
-   - Medium Priority: Applied competencies requiring targeted depth, data investigations, or documentation routines.
+   - High Priority: Core foundational omissions, prerequisite competencies, or essential framework expectations with major gaps.
+   - Medium Priority: Applied competencies requiring targeted instructional depth, structured practice, or expanded coverage.
    - Low Priority: Specialized enrichments or minor boundary constraints.
    - Provide a distinct, actionable pedagogical_rationale for each standard explaining why it matters for student learning progression.
 2. Actionable curriculum recommendations directly targeting the identified gaps.
    - Group related standards into modular instructional recommendations by concept strand or curricular unit (typically 3 to 6 cohesive recommendations).
    - Every recommendation MUST target specific standard IDs from the identified gaps, and ALL non-covered standards must be accounted for across the recommendations.
    - Avoid generic recommendation titles such as "Develop Core Instructional Modules" without explaining what those modules should teach.
-   - Title must be concrete and descriptive of the curriculum unit (e.g., "Develop Computing Systems Architecture and Cybersecurity Modules", "Expand Data Science Investigations, Variability Analysis, and Data Privacy").
+   - Title must be concrete and descriptive of the target standard domain, missing competencies, and instructional focus derived from the evaluated standards.
    - Action plan must give clear, actionable instructional steps for teachers and curriculum designers.
    - Include specific suggested_topics for each recommendation and a reasonable estimated_effort ("Low", "Medium", or "High").
 """
@@ -91,9 +91,9 @@ def _deterministic_prioritization(gaps: List[StandardComparison]) -> List[Priori
             priority = "High"
             rationale = f"Complete omission from course materials. Foundational {concept.lower()} instruction must be developed."
         elif status == CoverageStatus.GAP.value:
-            if any(k in concept.lower() for k in ["algorithm", "security", "system", "hardware"]):
+            if len(missing) >= 2:
                 priority = "High"
-                rationale = f"Core foundational competency in {concept} is absent or insufficient to satisfy standards."
+                rationale = f"Core foundational competency in {concept} is absent or insufficient across multiple required expectations."
             else:
                 priority = "Medium"
                 rationale = f"Course content is introductory or tangential and fails to teach required {concept} competency."
@@ -159,77 +159,112 @@ def _deterministic_recommendations(
     recommendations: List[CurriculumRecommendation] = []
     rec_idx = 1
 
-    # Well-defined, modular instructional templates per strand
-    strand_templates = {
-        "Systems & Security": {
-            "title": "Develop Computing Systems Architecture and Cybersecurity Modules",
-            "action_plan": "Create dedicated instructional units addressing hardware/software interaction (input, processing, storage, output), information security principles (CIA triad), and wired vs. wireless network infrastructure.",
-            "default_topics": ["Hardware-Software Interaction", "CIA Triad (Confidentiality, Integrity, Availability)", "Network Components & Transmission Media"],
-            "effort": "High"
-        },
-        "Computing & Society": {
-            "title": "Integrate Historical Computing Impacts, Ethics, and Emerging Technology Evaluation",
-            "action_plan": "Augment digital citizenship lessons with case studies on diverse computing pioneers, structured decision frameworks for evaluating emerging technologies, and scenarios analyzing appropriate vs. inappropriate uses of computing.",
-            "default_topics": ["Diverse Contributions in Computing History", "Evaluating Emerging Technologies", "Ethical & Contextual Limits of Computing", "Professional Teamwork in Tech"],
-            "effort": "Medium"
-        },
-        "Data & Analysis": {
-            "title": "Expand Data Science Investigations, Variability Analysis, and Data Privacy",
-            "action_plan": "Extend current simulation activities into full data investigations: introduce computational tools (spreadsheets/sensors) for collecting quantitative and qualitative data, identifying data variability and outliers, and examining privacy risks of data-driven systems.",
-            "default_topics": ["Data Collection Tools & Organization", "Data Variability & Outlier Analysis", "Benefits and Privacy Risks of Data Systems"],
-            "effort": "Medium"
-        },
-        "Algorithms & Design": {
-            "title": "Strengthen Algorithmic Representation, Human-Centered Design, and Machine Learning",
-            "action_plan": "Add visual algorithm planning activities (flowcharts, state diagrams, index card sequences) prior to coding, and expand design lessons to articulate human-centered design principles (accessibility, fairness, user needs).",
-            "default_topics": ["Visual Representation of Algorithms", "Human-Centered Design Principles", "Training Data Bias & Model Evaluation"],
-            "effort": "Medium"
-        },
-        "Programming": {
-            "title": "Enhance Modular Collaboration, Code Documentation, and Systematic Debugging",
-            "action_plan": "Incorporate structured practices for multi-student component integration, expand variable comparison logic in conditional statements, institutionalize in-code documentation and project planning sheets, and teach systematic debugging routines.",
-            "default_topics": ["Collaborative Component Assembly", "Variable Comparison Logic", "Code Documentation & Planning Guides", "Systematic Debugging Strategies"],
-            "effort": "Medium"
-        },
+    pgap_by_id: Dict[str, PrioritizedGap] = {
+        pg.standard_id: pg for pg in prioritized_gaps if pg.standard_id
     }
 
     for concept, sids in gaps_by_concept.items():
-        template = None
-        for key, tmpl in strand_templates.items():
-            if key.lower() in concept.lower() or concept.lower() in key.lower():
-                template = tmpl
-                break
+        group_comps: List[StandardComparison] = []
+        seen_comp_ids = set()
+        for sid in sids:
+            comp = comp_by_id.get(sid)
+            if comp and comp.record_id not in seen_comp_ids:
+                seen_comp_ids.add(comp.record_id)
+                group_comps.append(comp)
 
-        if template:
-            recommendations.append(CurriculumRecommendation(
-                recommendation_id=f"REC-{rec_idx:02d}",
-                title=template["title"],
-                target_standards=sids,
-                action_plan=template["action_plan"],
-                suggested_topics=list(template["default_topics"]),
-                estimated_effort=template["effort"]
-            ))
+        derived_topics: List[str] = []
+        supported_context: List[str] = []
+        missing_summaries: List[str] = []
+        titles_context: List[str] = []
+
+        for sid in sids:
+            comp = comp_by_id.get(sid)
+            pgap = pgap_by_id.get(sid)
+            raw_missing: List[str] = []
+            if comp and comp.missing_aspects:
+                raw_missing.extend(comp.missing_aspects)
+            elif pgap and pgap.missing_aspects:
+                raw_missing.extend(pgap.missing_aspects)
+            elif comp and comp.explanation:
+                raw_missing.append(comp.explanation.split(".")[0].strip())
+
+            for ma in raw_missing:
+                clean_topic = ma.split("(")[0].strip().rstrip(".,;:")
+                if clean_topic and clean_topic not in missing_summaries:
+                    missing_summaries.append(clean_topic)
+                if clean_topic and len(clean_topic) <= 80 and clean_topic not in derived_topics:
+                    derived_topics.append(clean_topic)
+
+            if comp:
+                if comp.title and comp.title.strip() not in titles_context:
+                    titles_context.append(comp.title.strip())
+                for sa in (comp.supported_aspects or [])[:2]:
+                    clean_sa = sa.strip().rstrip(".,;:")
+                    if clean_sa and clean_sa not in supported_context:
+                        supported_context.append(clean_sa)
+
+        if not derived_topics:
+            if titles_context:
+                derived_topics = titles_context[:4]
+            else:
+                derived_topics = [f"{concept} Core Expectations", f"{concept} Guided Practice"]
+
+        # Derive descriptive title from actual concept, standard titles, or missing topics
+        if concept and concept != "General Curriculum":
+            if titles_context and len(titles_context) == 1:
+                rec_title = f"Strengthen {concept}: {titles_context[0]}"
+            else:
+                rec_title = f"Strengthen Instructional Coverage in {concept}"
+        elif titles_context:
+            rec_title = f"Address Curriculum Gaps in {titles_context[0]}"
+        elif derived_topics:
+            rec_title = f"Develop Instruction for {derived_topics[0]}"
         else:
-            # Dynamic fallback for unmapped concepts
-            derived_topics = []
-            for sid in sids:
-                comp = comp_by_id.get(sid)
-                if comp and comp.missing_aspects:
-                    for ma in comp.missing_aspects[:2]:
-                        clean_topic = ma.split("(")[0].strip()
-                        if len(clean_topic) < 45 and clean_topic not in derived_topics:
-                            derived_topics.append(clean_topic)
-            if not derived_topics:
-                derived_topics = [f"{concept} Core Concepts", f"{concept} Applied Projects"]
+            rec_title = "Address Identified Standard Coverage Gaps"
 
-            recommendations.append(CurriculumRecommendation(
-                recommendation_id=f"REC-{rec_idx:02d}",
-                title=f"Enhance Instructional Coverage in {concept}",
-                target_standards=sids,
-                action_plan=f"Develop targeted instructional content, hands-on practice, and assessments addressing identified gaps in {concept}.",
-                suggested_topics=derived_topics[:4],
-                estimated_effort="Medium"
-            ))
+        # Derive action plan from actual gap statuses, missing aspects, and existing course context
+        has_no_evidence = any(c.status == CoverageStatus.NO_EVIDENCE_FOUND.value for c in group_comps)
+        has_gap = any(c.status == CoverageStatus.GAP.value for c in group_comps)
+        focus_items = "; ".join(missing_summaries[:3]) if missing_summaries else concept
+
+        plan_parts: List[str] = []
+        if has_no_evidence:
+            plan_parts.append(
+                f"Design and integrate new instructional lessons, guided practice, and assessments in {concept} "
+                f"to address missing expectations ({focus_items})."
+            )
+        elif has_gap:
+            plan_parts.append(
+                f"Replace superficial or introductory mentions in {concept} with explicit instruction and "
+                f"student practice covering: {focus_items}."
+            )
+        else:
+            plan_parts.append(
+                f"Expand existing {concept} coursework with targeted activities and formative checks "
+                f"covering unmet requirements: {focus_items}."
+            )
+
+        if supported_context:
+            plan_parts.append(
+                f"Build directly upon existing course coverage of {', '.join(supported_context[:2])}."
+            )
+
+        # Subject-agnostic effort estimation based on omission severity and scope
+        if has_no_evidence or len(sids) >= 3:
+            effort = "High"
+        elif has_gap or len(missing_summaries) >= 2:
+            effort = "Medium"
+        else:
+            effort = "Low"
+
+        recommendations.append(CurriculumRecommendation(
+            recommendation_id=f"REC-{rec_idx:02d}",
+            title=rec_title,
+            target_standards=sids,
+            action_plan=" ".join(plan_parts),
+            suggested_topics=derived_topics[:5],
+            estimated_effort=effort
+        ))
         rec_idx += 1
 
     return recommendations

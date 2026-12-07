@@ -1,30 +1,111 @@
-"""Hybrid retrieval module combining Dense + Sparse search with Reciprocal Rank Fusion (RRF).
+"""Hybrid retrieval module combining ChromaDB Dense Search + BM25 Sparse Search with RRF.
 
 Provides AtlasCourseRetriever, a subclass of langchain_core.retrievers.BaseRetriever.
 Ensures consistent 1-based ranking for RRF (k=60), filters only active document versions,
-and returns rich source metadata (filename, page number, section heading, provenance).
+validates embedding provider compatibility, and returns rich source metadata.
 """
 
 from __future__ import annotations
+
 import logging
-from typing import Any, Dict, List, Optional, Tuple
-import numpy as np
+import math
+import re
+from collections import Counter
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional
+
 from langchain_core.callbacks.manager import CallbackManagerForRetrieverRun
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
 from pydantic import ConfigDict, Field
-from qdrant_client import QdrantClient
-from qdrant_client.http import models
 
 import config
+from rag.indexer import EmbeddingProviderMismatchError, reconstruct_payload_from_chroma
 
 logger = logging.getLogger(__name__)
 
 
+@dataclass
+class ScoredPoint:
+    """Lightweight container representing a scored dense or sparse retrieval candidate."""
+    id: str
+    score: float
+    payload: Dict[str, Any]
+
+
+def tokenize_for_bm25(text: str) -> List[str]:
+    """Tokenize text preserving compound standard codes (e.g. E5-PRO-VD-06, 5.GR.C.4, RI.5.1) and words."""
+    cleaned = (text or "").lower().strip()
+    if not cleaned:
+        return []
+    code_tokens = re.findall(r"\b[a-z0-9]+(?:[.-][a-z0-9]+)+\b", cleaned)
+    word_tokens = re.findall(r"\b[a-z0-9]{2,}\b", cleaned)
+    return code_tokens + word_tokens
+
+
+def compute_bm25_scores(
+    query: str,
+    candidates: List[Dict[str, Any]],
+    k1: float = 1.5,
+    b: float = 0.75,
+) -> List[ScoredPoint]:
+    """Rank course chunks using Okapi BM25 with non-negative smoothed IDF."""
+    query_tokens = tokenize_for_bm25(query)
+    if not query_tokens or not candidates:
+        return []
+
+    unique_query_terms = set(query_tokens)
+    doc_tokens_list: List[List[str]] = []
+    doc_freqs: Counter[str] = Counter()
+
+    for item in candidates:
+        payload = item["payload"]
+        doc_text = f"{payload.get('chunk_text', '')} {payload.get('section_heading') or ''}"
+        tokens = tokenize_for_bm25(doc_text)
+        doc_tokens_list.append(tokens)
+        for term in set(tokens):
+            if term in unique_query_terms:
+                doc_freqs[term] += 1
+
+    num_docs = len(candidates)
+    avgdl = sum(len(t) for t in doc_tokens_list) / max(1, num_docs)
+    if avgdl == 0:
+        return []
+
+    scored: List[ScoredPoint] = []
+    for item, tokens in zip(candidates, doc_tokens_list):
+        if not tokens:
+            continue
+        tf_counts = Counter(tokens)
+        dl = len(tokens)
+        score = 0.0
+        for term in unique_query_terms:
+            tf = tf_counts.get(term, 0)
+            if tf == 0:
+                continue
+            df = doc_freqs.get(term, 0)
+            # Lucene-style non-negative BM25 IDF guarantees positive scores even when N == 1
+            idf = math.log(1.0 + (num_docs - df + 0.5) / (df + 0.5))
+            denom = tf + k1 * (1.0 - b + b * (dl / avgdl))
+            score += idf * ((tf * (k1 + 1.0)) / denom)
+
+        if score > 0.0:
+            scored.append(
+                ScoredPoint(
+                    id=str(item["point_id"]),
+                    score=float(score),
+                    payload=item["payload"],
+                )
+            )
+
+    scored.sort(key=lambda sp: sp.score, reverse=True)
+    return scored
+
+
 def compute_rrf_scores(
-    dense_results: List[models.ScoredPoint],
-    sparse_results: List[models.ScoredPoint],
-    k: int = config.RRF_K
+    dense_results: List[Any],
+    sparse_results: List[Any],
+    k: int = config.RRF_K,
 ) -> List[Dict[str, Any]]:
     """Compute Reciprocal Rank Fusion scores using consistent 1-based ranks.
 
@@ -44,7 +125,7 @@ def compute_rrf_scores(
                 "dense_rank": rank_1_based,
                 "sparse_score": None,
                 "sparse_rank": None,
-                "rrf_score": 0.0
+                "rrf_score": 0.0,
             }
         else:
             fused[pid]["dense_score"] = point.score
@@ -62,88 +143,198 @@ def compute_rrf_scores(
                 "dense_rank": None,
                 "sparse_score": point.score,
                 "sparse_rank": rank_1_based,
-                "rrf_score": 0.0
+                "rrf_score": 0.0,
             }
         else:
             fused[pid]["sparse_score"] = point.score
             fused[pid]["sparse_rank"] = rank_1_based
         fused[pid]["rrf_score"] += 1.0 / (k + rank_1_based)
 
-    # Sort candidates by descending RRF score
     sorted_candidates = sorted(
         fused.values(),
         key=lambda item: item["rrf_score"],
-        reverse=True
+        reverse=True,
     )
     return sorted_candidates
 
 
 class AtlasCourseRetriever(BaseRetriever):
-    """LangChain BaseRetriever backed by local Qdrant hybrid retrieval."""
+    """LangChain BaseRetriever backed by local ChromaDB dense + BM25 sparse hybrid retrieval."""
 
-    qdrant_client: Any = Field(description="Instance of QdrantClient")
-    embedding_engine: Any = Field(description="Instance of EmbeddingEngine")
+    collection: Optional[Any] = Field(default=None, description="ChromaDB Collection instance")
+    chroma_client: Optional[Any] = Field(default=None, description="ChromaDB PersistentClient instance")
+    embedding_engine: Any = Field(description="Active embedding provider instance")
     course_id: str = Field(description="Target course identifier to filter chunks")
-    collection_name: str = Field(default=config.QDRANT_COLLECTION_NAME)
+    collection_name: str = Field(default_factory=config.get_chroma_collection_name)
     dense_limit: int = Field(default=config.DENSE_CANDIDATE_LIMIT)
     sparse_limit: int = Field(default=config.SPARSE_CANDIDATE_LIMIT)
     final_k: int = Field(default=config.FINAL_RETRIEVAL_K)
     rrf_k: int = Field(default=config.RRF_K)
+    expected_embedding_provider: Optional[str] = Field(default=None)
+    expected_embedding_model: Optional[str] = Field(default=None)
+    expected_embedding_dimensions: Optional[int] = Field(default=None)
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
-    def _build_course_filter(self, document_id: Optional[str] = None) -> models.Filter:
-        """Construct filter enforcing course_id and is_active=True."""
-        conditions = [
-            models.FieldCondition(key="course_id", match=models.MatchValue(value=self.course_id)),
-            models.FieldCondition(key="is_active", match=models.MatchValue(value=True)),
+    def _get_collection(self) -> Any:
+        if self.collection is not None:
+            return self.collection
+        if self.chroma_client is not None:
+            return self.chroma_client.get_collection(self.collection_name)
+        raise RuntimeError("AtlasCourseRetriever requires either 'collection' or 'chroma_client'.")
+
+    def _build_course_where(self, document_id: Optional[str] = None) -> Dict[str, Any]:
+        """Construct ChromaDB metadata filter enforcing course_id and is_active=True."""
+        conditions: List[Dict[str, Any]] = [
+            {"course_id": self.course_id},
+            {"is_active": True},
         ]
         if document_id:
-            conditions.append(
-                models.FieldCondition(key="document_id", match=models.MatchValue(value=document_id))
+            conditions.append({"document_id": document_id})
+        return {"$and": conditions}
+
+    def _validate_indexed_embedding_provider(self, collection: Any) -> None:
+        """Prevent retrieval when indexed vectors were created by a different embedding provider."""
+        expected_provider = self.expected_embedding_provider or getattr(
+            self.embedding_engine, "provider_name", None
+        )
+        expected_model = self.expected_embedding_model or getattr(
+            self.embedding_engine, "model_name", None
+        )
+        expected_dims = self.expected_embedding_dimensions or getattr(
+            self.embedding_engine, "dimensions", None
+        )
+
+        if expected_provider != "bedrock":
+            raise EmbeddingProviderMismatchError(
+                f"Cannot retrieve from collection '{self.collection_name}': expected embedding provider "
+                f"must be 'bedrock' (got {expected_provider!r})."
             )
-        return models.Filter(must=conditions)
+
+        col_meta = getattr(collection, "metadata", None) or {}
+        col_provider = col_meta.get("embedding_provider")
+        col_model = col_meta.get("embedding_model")
+        col_dims = col_meta.get("embedding_dimensions")
+
+        if col_provider and col_provider != expected_provider:
+            raise EmbeddingProviderMismatchError(
+                f"Cannot retrieve from collection '{self.collection_name}': collection uses "
+                f"embedding provider '{col_provider}' (model={col_model}), while active "
+                f"provider is '{expected_provider}'. Re-index course content using '{expected_provider}'."
+            )
+        if expected_dims is not None and col_dims is not None and int(col_dims) != expected_dims:
+            raise EmbeddingProviderMismatchError(
+                f"Cannot retrieve from collection '{self.collection_name}': collection vector dimensions "
+                f"({col_dims}) do not match active provider dimensions ({expected_dims})."
+            )
+        if expected_model is not None and col_model is not None and col_model != expected_model:
+            raise EmbeddingProviderMismatchError(
+                f"Cannot retrieve from collection '{self.collection_name}': collection model "
+                f"'{col_model}' does not match active model '{expected_model}'."
+            )
+
+        res = collection.get(
+            where=self._build_course_where(),
+            limit=5,
+            include=["metadatas"],
+        )
+        metadatas = res.get("metadatas") or []
+        if not metadatas:
+            res = collection.get(limit=5, include=["metadatas"])
+            metadatas = res.get("metadatas") or []
+
+        for meta in metadatas:
+            if not meta:
+                continue
+            indexed_provider = meta.get("embedding_provider") or "legacy_untagged"
+            indexed_model = meta.get("embedding_model")
+            indexed_dims = meta.get("embedding_dimensions")
+
+            if indexed_provider != expected_provider:
+                raise EmbeddingProviderMismatchError(
+                    f"Cannot retrieve from collection '{self.collection_name}': indexed vectors use "
+                    f"embedding provider '{indexed_provider}' (model={indexed_model}), while active "
+                    f"provider is '{expected_provider}'. Re-index course content using '{expected_provider}'."
+                )
+            if expected_dims is not None and indexed_dims is not None and int(indexed_dims) != expected_dims:
+                raise EmbeddingProviderMismatchError(
+                    f"Cannot retrieve from collection '{self.collection_name}': indexed vector dimensions "
+                    f"({indexed_dims}) do not match active provider dimensions ({expected_dims})."
+                )
+            if expected_model is not None and indexed_model is not None and indexed_model != expected_model:
+                raise EmbeddingProviderMismatchError(
+                    f"Cannot retrieve from collection '{self.collection_name}': indexed model "
+                    f"'{indexed_model}' does not match active model '{expected_model}'."
+                )
 
     def hybrid_search(
         self,
         query: str,
         document_id: Optional[str] = None,
-        top_k: Optional[int] = None
+        top_k: Optional[int] = None,
     ) -> List[Dict[str, Any]]:
-        """Execute hybrid search using dense and sparse query embeddings + Python RRF."""
+        """Execute hybrid search combining ChromaDB cosine dense search + BM25 sparse search + RRF."""
+        collection = self._get_collection()
+        self._validate_indexed_embedding_provider(collection)
+
         k_out = top_k or self.final_k
+        course_where = self._build_course_where(document_id)
 
-        # Generate query embeddings (1 query)
-        dense_vecs, sparse_vecs = self.embedding_engine.encode_queries([query])
+        # Fetch active course chunks for sparse BM25 & exact candidate count check
+        active_data = collection.get(
+            where=course_where,
+            include=["documents", "metadatas"],
+        )
+        active_ids = active_data.get("ids") or []
+        active_docs = active_data.get("documents") or []
+        active_metas = active_data.get("metadatas") or []
+
+        if not active_ids:
+            return []
+
+        active_items: List[Dict[str, Any]] = []
+        for pid, doc_text, meta in zip(active_ids, active_docs, active_metas):
+            active_items.append(
+                {
+                    "point_id": str(pid),
+                    "payload": reconstruct_payload_from_chroma(meta or {}, doc_text or ""),
+                }
+            )
+
+        # 1. Dense semantic search in ChromaDB
+        dense_vecs, _ = self.embedding_engine.encode_queries([query])
         query_dense = dense_vecs[0].tolist()
-        query_sparse_indices, query_sparse_values = sparse_vecs[0]
+        n_dense = min(self.dense_limit, len(active_items))
 
-        course_filter = self._build_course_filter(document_id)
-
-        # 1. Dense search
-        dense_res = self.qdrant_client.query_points(
-            collection_name=self.collection_name,
-            query=query_dense,
-            using=config.DENSE_VECTOR_NAME,
-            query_filter=course_filter,
-            limit=self.dense_limit,
-            with_payload=True
+        dense_query_res = collection.query(
+            query_embeddings=[query_dense],
+            n_results=n_dense,
+            where=course_where,
+            include=["documents", "metadatas", "distances"],
         )
-        dense_results = dense_res.points
 
-        # 2. Sparse search
-        sparse_res = self.qdrant_client.query_points(
-            collection_name=self.collection_name,
-            query=models.SparseVector(
-                indices=query_sparse_indices,
-                values=query_sparse_values
-            ),
-            using=config.SPARSE_VECTOR_NAME,
-            query_filter=course_filter,
-            limit=self.sparse_limit,
-            with_payload=True
-        )
-        sparse_results = sparse_res.points
+        dense_ids = (dense_query_res.get("ids") or [[]])[0]
+        dense_docs = (dense_query_res.get("documents") or [[]])[0]
+        dense_metas = (dense_query_res.get("metadatas") or [[]])[0]
+        dense_dists = (dense_query_res.get("distances") or [[]])[0]
+
+        dense_results: List[ScoredPoint] = []
+        for pid, doc_text, meta, dist in zip(dense_ids, dense_docs, dense_metas, dense_dists):
+            # ChromaDB cosine space returns distance = 1 - cosine_similarity
+            cosine_sim = 1.0 - float(dist)
+            dense_results.append(
+                ScoredPoint(
+                    id=str(pid),
+                    score=cosine_sim,
+                    payload=reconstruct_payload_from_chroma(meta or {}, doc_text or ""),
+                )
+            )
+
+        # 2. Sparse keyword search using Okapi BM25
+        sparse_results = compute_bm25_scores(
+            query=query,
+            candidates=active_items,
+        )[: self.sparse_limit]
 
         # 3. Reciprocal Rank Fusion
         fused = compute_rrf_scores(dense_results, sparse_results, k=self.rrf_k)
@@ -153,7 +344,7 @@ class AtlasCourseRetriever(BaseRetriever):
         self,
         query: str,
         *,
-        run_manager: Optional[CallbackManagerForRetrieverRun] = None
+        run_manager: Optional[CallbackManagerForRetrieverRun] = None,
     ) -> List[Document]:
         """LangChain BaseRetriever interface returning Document instances."""
         fused_results = self.hybrid_search(query)
@@ -181,4 +372,3 @@ class AtlasCourseRetriever(BaseRetriever):
             documents.append(Document(page_content=chunk_text, metadata=metadata))
 
         return documents
-

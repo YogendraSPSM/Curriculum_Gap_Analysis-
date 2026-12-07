@@ -1,7 +1,7 @@
 """Structure-aware document chunker module using LangChain text splitters.
 
 Splits extracted document pages into token-bounded chunks (approx 750 tokens,
-150 overlap) using BGE-M3 tokenizer awareness. Preserves section headings,
+150 overlap) with optional tokenizer awareness. Preserves section headings,
 page numbers, and filters only empty or extraction noise chunks.
 """
 
@@ -24,11 +24,15 @@ class CourseChunk:
     filename: str
     document_hash: str
     chunk_index: int
-    page_number: int
+    page_number: Optional[int]
     section_heading: Optional[str]
     chunk_text: str
     token_count: int
     char_count: int
+    is_pasted: bool = False
+    embedding_provider: Optional[str] = None
+    embedding_model: Optional[str] = None
+    embedding_dimensions: Optional[int] = None
 
 
 def _is_meaningless_noise(text: str) -> bool:
@@ -50,7 +54,7 @@ def _is_meaningless_noise(text: str) -> bool:
 
 
 class CourseChunker:
-    """Structure-aware recursive chunker tuned for BGE-M3 token constraints."""
+    """Structure-aware recursive chunker with optional tokenizer-based length calculation."""
 
     def __init__(
         self,
@@ -138,7 +142,8 @@ class CourseChunker:
                     section_heading=current_heading,
                     chunk_text=cleaned_split,
                     token_count=chunk_token_count,
-                    char_count=len(cleaned_split)
+                    char_count=len(cleaned_split),
+                    is_pasted=doc.is_pasted
                 )
                 chunks.append(chunk)
                 global_chunk_idx += 1

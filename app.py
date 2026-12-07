@@ -1,7 +1,7 @@
 """Atlas Project — Phase 6: Streamlit Frontend Application.
 
 Connects the complete Atlas Curriculum Gap Analysis pipeline (Phases 1–5):
-  - Phase 1: Local RAG Pipeline (PDF/Text Ingestion, BGE-M3 Embeddings, Local Qdrant)
+  - Phase 1: RAG Pipeline (PDF/Text Ingestion, AWS Bedrock Titan Embeddings V2, Local ChromaDB)
   - Phase 2: Input Guardrails & Evidence Relevance Validation
   - Phase 3: Model Context Protocol (MCP) Client over local STDIO
   - Phase 4: Three-Agent LangGraph Crew (Content Mapper, Standards Comparator, Report Generator)
@@ -22,9 +22,15 @@ import streamlit as st
 
 import config
 from agent_state import CoverageStatus, GapAnalysisReport
-from agents_graph import run_curriculum_gap_analysis_sync
 from rag.rag_pipeline import AtlasRAGPipeline
-from reporting.exporter import export_report, sanitize_filename_component
+from services.curriculum_service import (
+    index_course_pasted_text,
+    index_course_pdf_bytes,
+    normalize_course_id,
+    parse_standards_pasted_text,
+    parse_standards_pdf_bytes,
+    run_and_export_gap_analysis_sync,
+)
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -422,7 +428,7 @@ st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 
 # ============================================================================
-# Cached Pipeline Singleton (Loads BGE-M3 into memory once)
+# Cached Pipeline Singleton (Initializes Bedrock RAG pipeline once)
 # ============================================================================
 @st.cache_resource(show_spinner=False)
 def get_rag_pipeline() -> AtlasRAGPipeline:
@@ -537,7 +543,7 @@ col_course_id, col_filler = st.columns([2, 3])
 with col_course_id:
     input_course_id = st.text_input(
         "Course Identifier (Required)",
-        value=st.session_state.course_id or "Intro-CS-101",
+        value=st.session_state.course_id,
         placeholder="e.g. CS-101, Grade5-Science, Data-Structures"
     ).strip()
 
@@ -624,9 +630,13 @@ if reset_btn:
 
 if run_btn:
     # 1. Validate Course ID
-    clean_course_id = sanitize_filename_component(input_course_id)
-    if not clean_course_id:
+    if not input_course_id or not input_course_id.strip():
         st.error("Please enter a valid Course Identifier before running analysis.")
+        st.stop()
+    try:
+        clean_course_id = normalize_course_id(input_course_id)
+    except ValueError as exc:
+        st.error(str(exc))
         st.stop()
     st.session_state.course_id = clean_course_id
 
@@ -661,26 +671,18 @@ if run_btn:
             # -----------------------------------------------------------------
             status_box.write("Step 1/4: Ingesting and indexing course content into local vector database...")
             if course_mode == "Upload Course PDF":
-                clean_filename = sanitize_filename_component(Path(uploaded_course_file.name).stem) + ".pdf"
-                course_dest = config.UPLOADS_DIR / f"{clean_course_id}_{clean_filename}"
-                course_dest.write_bytes(uploaded_course_file.getbuffer())
-
-                index_res = pipeline.index_course_document(
-                    source=course_dest,
+                index_res = index_course_pdf_bytes(
+                    pipeline=pipeline,
+                    file_bytes=bytes(uploaded_course_file.getbuffer()),
+                    original_filename=uploaded_course_file.name,
                     course_id=clean_course_id,
-                    filename=uploaded_course_file.name,
-                    is_pasted=False
                 )
             else:
-                index_res = pipeline.index_course_document(
-                    source=pasted_course_text,
+                index_res = index_course_pasted_text(
+                    pipeline=pipeline,
+                    text=pasted_course_text,
                     course_id=clean_course_id,
-                    filename=f"{clean_course_id}_pasted_content.txt",
-                    is_pasted=True
                 )
-
-            if index_res.get("status") == "rejected":
-                raise ValueError(f"Course Content Guardrail Rejection: {index_res.get('error')}")
 
             chunks_indexed = index_res.get("chunks_indexed", 0)
             status_box.write(f"✓ Course content processed ({chunks_indexed} chunks indexed).")
@@ -690,51 +692,32 @@ if run_btn:
             # -----------------------------------------------------------------
             status_box.write("Step 2/4: Parsing standards framework & updating active cache...")
             if standards_mode == "Upload Standards PDF":
-                clean_std_filename = sanitize_filename_component(Path(uploaded_standards_file.name).stem) + ".pdf"
-                std_dest = config.UPLOADS_DIR / f"std_{clean_std_filename}"
-                std_dest.write_bytes(uploaded_standards_file.getbuffer())
-
-                parse_res = pipeline.parse_standards(
-                    source=std_dest,
-                    filename=uploaded_standards_file.name,
-                    is_pasted=False
+                parse_res = parse_standards_pdf_bytes(
+                    pipeline=pipeline,
+                    file_bytes=bytes(uploaded_standards_file.getbuffer()),
+                    original_filename=uploaded_standards_file.name,
                 )
             else:
-                parse_res = pipeline.parse_standards(
-                    source=pasted_standards_text,
-                    filename="pasted_standards.txt",
-                    is_pasted=True
+                parse_res = parse_standards_pasted_text(
+                    pipeline=pipeline,
+                    text=pasted_standards_text,
                 )
-
-            if parse_res.total_parsed == 0 or not parse_res.standards:
-                err_detail = (
-                    parse_res.unparsed_blocks[0].get("error")
-                    if parse_res.unparsed_blocks and isinstance(parse_res.unparsed_blocks[0], dict)
-                    else "No valid standards could be extracted from the provided input."
-                )
-                raise ValueError(f"Standards Parsing Failure: {err_detail}")
 
             total_parsed = parse_res.total_parsed
             active_standards_dicts = [s.model_dump() for s in parse_res.standards]
             status_box.write(f"✓ Standards framework parsed ({total_parsed} standards active).")
 
             # -----------------------------------------------------------------
-            # Step C: Execute Three-Agent LangGraph Crew (Phases 3 & 4)
+            # Step C & D: Execute Three-Agent Crew & Export JSON/CSV Reports
             # -----------------------------------------------------------------
-            status_box.write("Step 3/4: Executing Multi-Agent Analysis (Content Mapping -> Gap Evaluation -> Synthesis)...")
-            report = run_curriculum_gap_analysis_sync(
+            status_box.write("Step 3/4: Executing Multi-Agent Analysis & Generating Reports...")
+            report, export_paths = run_and_export_gap_analysis_sync(
                 course_id=clean_course_id,
                 active_standards=active_standards_dicts,
-                pipeline=pipeline
+                pipeline=pipeline,
             )
             status_box.write(f"✓ Multi-agent analysis complete ({report.total_standards} standards evaluated).")
-
-            # -----------------------------------------------------------------
-            # Step D: Generate JSON and CSV Reports (Phase 5)
-            # -----------------------------------------------------------------
-            status_box.write("Step 4/4: Serializing synchronized JSON and CSV reports...")
-            export_paths = export_report(report)
-            status_box.write("✓ Reports generated successfully.")
+            status_box.write("Step 4/4: ✓ Synchronized JSON and CSV reports serialized.")
 
             # Store in session state
             st.session_state.analysis_report = report

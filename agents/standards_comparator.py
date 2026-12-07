@@ -76,6 +76,67 @@ class LLMComparisonResponse(BaseModel):
     cited_chunk_ids: List[str] = Field(default_factory=list, description="Chunk IDs referenced")
 
 
+SUPPORTED_COVERAGE_STATUSES: Dict[str, str] = {
+    status.value.lower(): status.value for status in CoverageStatus
+}
+
+
+def _normalize_exact_coverage_status(raw_status: Any) -> Optional[str]:
+    """Return canonical CoverageStatus value only for exact supported statuses."""
+    if not isinstance(raw_status, str):
+        return None
+    return SUPPORTED_COVERAGE_STATUSES.get(raw_status.strip().lower())
+
+
+def _parse_structured_json_response(raw_text: str) -> Optional[LLMComparisonResponse]:
+    """Attempt strict JSON parsing into LLMComparisonResponse; return None for unstructured text."""
+    if not isinstance(raw_text, str):
+        return None
+    cleaned = raw_text.strip()
+    if not cleaned:
+        return None
+    if cleaned.startswith("```json"):
+        cleaned = cleaned[7:]
+    elif cleaned.startswith("```"):
+        cleaned = cleaned[3:]
+    if cleaned.endswith("```"):
+        cleaned = cleaned[:-3]
+    cleaned = cleaned.strip()
+
+    try:
+        parsed = json.loads(cleaned)
+    except (json.JSONDecodeError, TypeError):
+        return None
+
+    if not isinstance(parsed, dict):
+        return None
+
+    try:
+        return LLMComparisonResponse.model_validate(parsed)
+    except Exception:
+        return None
+
+
+def _build_failed_comparison(
+    standard_id: Optional[str],
+    record_id: str,
+    concept: Optional[str],
+    explanation: str
+) -> StandardComparison:
+    """Construct a FAILED StandardComparison with no coverage classification or citations."""
+    return StandardComparison(
+        standard_id=standard_id,
+        record_id=record_id,
+        concept=concept,
+        evaluation_status=EvaluationStatus.FAILED.value,
+        status=None,
+        explanation=explanation,
+        supported_aspects=[],
+        missing_aspects=[],
+        cited_chunk_ids=[]
+    )
+
+
 def evaluate_single_standard(
     bundle: Union[StandardEvidenceBundle, Dict[str, Any]],
     llm: Optional[Any] = None
@@ -126,12 +187,14 @@ def evaluate_single_standard(
     model = llm or get_shared_llm()
 
     evidence_text_parts = []
-    chunk_ids = []
     valid_chunk_ids = set()
     for idx, c in enumerate(evidence, start=1):
-        cid = c.get("chunk_id", f"chunk_{idx}")
-        chunk_ids.append(cid)
-        valid_chunk_ids.add(cid)
+        raw_cid = c.get("chunk_id")
+        if isinstance(raw_cid, str) and raw_cid.strip():
+            cid = raw_cid.strip()
+            valid_chunk_ids.add(cid)
+        else:
+            cid = f"missing_chunk_id_{idx}"
         heading = c.get("section_heading", "Unknown Heading")
         page = c.get("page_number", 1)
         text = c.get("chunk_text", "").replace("\n", " ").strip()
@@ -156,7 +219,7 @@ RETRIEVED COURSE EVIDENCE:
 
 EVALUATION TASK:
 1. Compare the retrieved evidence against the Core Expectation and Boundary Statement.
-2. Distinguish core competencies from non-mandatory illustrative examples (prefixed with 'e.g.'). Credit equivalent computational activities that genuinely demonstrate the competency.
+2. Distinguish core competencies from non-mandatory illustrative examples (prefixed with 'e.g.'). Credit equivalent learning activities that genuinely demonstrate the competency.
 3. CRITICAL EVALUATION GUARDRAIL: Do NOT treat the course's own standards-alignment reference table, crosswalk, or syllabus matrix as proof that a learning requirement is taught. Prioritise actual learning objectives, lesson activities, student tasks, worksheets, and assessments when evaluating coverage. If retrieved evidence only shows a standard listed in an alignment reference table without substantive instructional evidence in the lessons, assign "Gap".
 4. Assign EXACTLY ONE status: "Covered", "Partially Covered", or "Gap".
 5. Explicitly list all supported aspects (requirements demonstrated by evidence) and missing aspects (unaddressed expectations or depth).
@@ -168,70 +231,118 @@ EVALUATION TASK:
     ]
 
     try:
-        # If model supports invoke_structured, use it
+        llm_result: Optional[Any] = None
         if hasattr(model, "invoke_structured"):
-            llm_result: LLMComparisonResponse = model.invoke_structured(
+            llm_result = model.invoke_structured(
                 messages=messages,
                 schema=LLMComparisonResponse
             )
-            # Normalize status to exact 4 enum values
-            status_val = llm_result.status
-            if "covered" in status_val.lower() and "partially" not in status_val.lower():
-                status_val = CoverageStatus.COVERED.value
-            elif "partially" in status_val.lower():
-                status_val = CoverageStatus.PARTIALLY_COVERED.value
-            elif "gap" in status_val.lower():
-                status_val = CoverageStatus.GAP.value
-            else:
-                status_val = CoverageStatus.NO_EVIDENCE_FOUND.value
-
-            # Validate cited chunk IDs against evidence bundle provenance
-            raw_cited = llm_result.cited_chunk_ids or []
-            sanitized_chunks = [cid for cid in raw_cited if cid in valid_chunk_ids]
-            if not sanitized_chunks and chunk_ids:
-                sanitized_chunks = chunk_ids[:min(2, len(chunk_ids))]
-
-            return StandardComparison(
-                standard_id=sid,
-                record_id=rid,
-                concept=concept,
-                evaluation_status=EvaluationStatus.COMPLETED.value,
-                status=status_val,
-                explanation=llm_result.explanation,
-                supported_aspects=llm_result.supported_aspects,
-                missing_aspects=llm_result.missing_aspects,
-                cited_chunk_ids=sanitized_chunks
-            )
+            if isinstance(llm_result, dict):
+                llm_result = LLMComparisonResponse.model_validate(llm_result)
         else:
-            # Fallback for standard BaseChatModel
+            # Standard BaseChatModel fallback: require valid structured JSON; never guess Partially Covered
             resp = model.invoke(messages)
-            raw = resp.content.strip()
-            return StandardComparison(
+            raw_content = getattr(resp, "content", None)
+            if not isinstance(raw_content, str):
+                return _build_failed_comparison(
+                    standard_id=sid,
+                    record_id=rid,
+                    concept=concept,
+                    explanation="Evaluation incomplete: model returned an unsupported non-text response format."
+                )
+            llm_result = _parse_structured_json_response(raw_content)
+            if llm_result is None:
+                return _build_failed_comparison(
+                    standard_id=sid,
+                    record_id=rid,
+                    concept=concept,
+                    explanation=(
+                        "Evaluation incomplete: model returned an unstructured or unsupported response "
+                        "format that could not be validated against the structured comparison schema."
+                    )
+                )
+
+        if llm_result is None or isinstance(llm_result, (str, bytes, list, int, float, bool)):
+            return _build_failed_comparison(
                 standard_id=sid,
                 record_id=rid,
                 concept=concept,
-                evaluation_status=EvaluationStatus.COMPLETED.value,
-                status=CoverageStatus.PARTIALLY_COVERED.value,
-                explanation=raw[:300],
-                supported_aspects=[],
-                missing_aspects=[],
-                cited_chunk_ids=chunk_ids[:min(2, len(chunk_ids))]
+                explanation="Evaluation incomplete: model returned an unsupported comparison payload."
             )
+
+        # H1: Strictly validate status against exact supported coverage statuses
+        raw_status = getattr(llm_result, "status", None)
+        status_val = _normalize_exact_coverage_status(raw_status)
+        if status_val is None:
+            return _build_failed_comparison(
+                standard_id=sid,
+                record_id=rid,
+                concept=concept,
+                explanation=(
+                    f"Evaluation incomplete: model returned unsupported or malformed coverage status {raw_status!r}."
+                )
+            )
+
+        # H3: Validate cited chunk IDs strictly against retrieved evidence provenance
+        raw_cited = getattr(llm_result, "cited_chunk_ids", None)
+        if raw_cited is None:
+            raw_cited = []
+        if not isinstance(raw_cited, list):
+            return _build_failed_comparison(
+                standard_id=sid,
+                record_id=rid,
+                concept=concept,
+                explanation="Evaluation incomplete: model returned malformed cited_chunk_ids."
+            )
+
+        sanitized_chunks: List[str] = []
+        seen_cids = set()
+        for cid in raw_cited:
+            if isinstance(cid, str):
+                clean_cid = cid.strip()
+                if clean_cid in valid_chunk_ids and clean_cid not in seen_cids:
+                    seen_cids.add(clean_cid)
+                    sanitized_chunks.append(clean_cid)
+
+        if not sanitized_chunks:
+            return _build_failed_comparison(
+                standard_id=sid,
+                record_id=rid,
+                concept=concept,
+                explanation=(
+                    "Evaluation incomplete: no valid citations matching the retrieved course evidence "
+                    "chunks remained after provenance validation."
+                )
+            )
+
+        explanation_val = getattr(llm_result, "explanation", "")
+        if not isinstance(explanation_val, str) or not explanation_val.strip():
+            explanation_val = "Evaluation completed."
+
+        supported_val = getattr(llm_result, "supported_aspects", []) or []
+        missing_val = getattr(llm_result, "missing_aspects", []) or []
+
+        return StandardComparison(
+            standard_id=sid,
+            record_id=rid,
+            concept=concept,
+            evaluation_status=EvaluationStatus.COMPLETED.value,
+            status=status_val,
+            explanation=explanation_val,
+            supported_aspects=list(supported_val),
+            missing_aspects=list(missing_val),
+            cited_chunk_ids=sanitized_chunks
+        )
     except Exception as e:
         logger.warning(
             f"Error during LLM comparison for standard {sid or rid}: {e}. "
             f"Recording as FAILED (incomplete evaluation) rather than false curriculum gap."
         )
-        return StandardComparison(
+        return _build_failed_comparison(
             standard_id=sid,
             record_id=rid,
             concept=concept,
-            evaluation_status=EvaluationStatus.FAILED.value,
-            status=None,
-            explanation=f"Evaluation incomplete due to model availability or API error: {str(e)}",
-            supported_aspects=[],
-            missing_aspects=[],
-            cited_chunk_ids=[]
+            explanation=f"Evaluation incomplete due to model availability or API error: {str(e)}"
         )
 
 

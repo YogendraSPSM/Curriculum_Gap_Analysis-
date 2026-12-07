@@ -21,9 +21,11 @@ import pymupdf
 
 import config
 from rag.document_utils import (
+    CorruptDocumentException,
     ScannedDocumentException,
     _is_scanned_pdf,
-    compute_sha256
+    compute_sha256,
+    extract_docx_text_and_headings,
 )
 from rag.standards_parser import StandardRecord, StandardsParseResult, STANDARD_ID_PATTERNS
 
@@ -45,7 +47,7 @@ class GuardrailResult(BaseModel):
 # A. Input Validation
 # ============================================================================
 
-SUPPORTED_FILE_EXTENSIONS = {".pdf", ".txt", ".md"}
+SUPPORTED_FILE_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
 
 
 def validate_course_input(
@@ -147,6 +149,30 @@ def validate_course_input(
                 status="CORRUPT_DOCUMENT_ERROR",
                 error_message=f"Failed to read PDF document '{file_path.name}'. File may be corrupt or encrypted.",
                 details={"technical_error": str(e)}
+            )
+
+    # Structural and non-empty text validation for Word (.docx) documents
+    if ext == ".docx":
+        try:
+            extract_docx_text_and_headings(
+                file_bytes=file_path.read_bytes(),
+                filename=filename or file_path.name,
+            )
+        except CorruptDocumentException as e:
+            logger.warning(f"Corrupt DOCX '{file_path}': {e}")
+            return GuardrailResult(
+                is_valid=False,
+                status="CORRUPT_DOCUMENT_ERROR",
+                error_message=str(e),
+                details={"technical_error": str(e)},
+            )
+        except ValueError as e:
+            logger.warning(f"Empty or unreadable DOCX '{file_path}': {e}")
+            return GuardrailResult(
+                is_valid=False,
+                status="EMPTY_DOCUMENT_ERROR",
+                error_message=str(e),
+                details={"technical_error": str(e)},
             )
 
     return GuardrailResult(
@@ -352,6 +378,13 @@ COMMON_STOP_WORDS = {
     "both", "through", "about", "above", "below", "between", "under", "after"
 }
 
+GENERIC_INSTRUCTIONAL_WORDS = {
+    "understand", "recognize", "identify", "describe", "explain", "demonstrate",
+    "apply", "analyze", "evaluate", "compare", "contrast", "determine",
+    "students", "student", "standard", "standards", "grade", "level",
+    "including", "related", "concepts", "concept", "skills", "skill"
+}
+
 
 def _extract_significant_terms(text: str) -> List[str]:
     """Extract distinct significant keyword tokens (len >= 4, non-stopword)."""
@@ -363,6 +396,22 @@ def _extract_significant_terms(text: str) -> List[str]:
             seen.add(w)
             result.append(w)
     return result
+
+
+def _extract_significant_phrases(text: str) -> List[str]:
+    """Dynamically extract contiguous 2-word domain phrases from standard/query text."""
+    tokens = re.findall(r"\b[A-Za-z]+\b", text.lower())
+    excluded = COMMON_STOP_WORDS | GENERIC_INSTRUCTIONAL_WORDS
+    seen = set()
+    phrases: List[str] = []
+    for idx in range(len(tokens) - 1):
+        w1, w2 = tokens[idx], tokens[idx + 1]
+        if len(w1) >= 4 and len(w2) >= 4 and w1 not in excluded and w2 not in excluded:
+            phrase = f"{w1} {w2}"
+            if phrase not in seen:
+                seen.add(phrase)
+                phrases.append(phrase)
+    return phrases
 
 
 def _extract_identifier_from_query(query: str) -> Optional[str]:
@@ -378,7 +427,8 @@ def filter_and_validate_retrieval(
     candidates: List[Dict[str, Any]],
     query: str,
     standard: Optional[StandardRecord] = None,
-    dense_threshold: float = config.DENSE_RELEVANCE_THRESHOLD
+    dense_threshold: float = config.DENSE_RELEVANCE_THRESHOLD,
+    expected_course_id: Optional[str] = None
 ) -> GuardrailResult:
     """Filter retrieved hybrid candidates using multi-signal relevance validation.
 
@@ -389,7 +439,7 @@ def filter_and_validate_retrieval(
        If verbatim match in chunk text AND sparse_score > 0, accept as keyword evidence
        even if dense score is slightly below threshold.
     3. Sparse rank 1 alone is NEVER sufficient proof of relevance.
-    4. Validate evidence provenance (document_version, page_number for PDFs, etc.).
+    4. Validate evidence provenance (document_version, page_number for PDFs, course_id).
     5. Returns NO_RELEVANT_EVIDENCE_FOUND when no candidates pass.
     6. Non-Proof Invariant: Tags evidence as 'retrieved_candidate', NOT proof of full coverage.
     """
@@ -410,8 +460,17 @@ def filter_and_validate_retrieval(
         if query_id:
             target_standard_id = query_id.strip()
 
-    query_eval_text = standard.description if standard and standard.description else query
+    eval_segments: List[str] = []
+    if standard:
+        for seg in (standard.description, standard.title, standard.concept, standard.subconcept):
+            if seg and seg.strip():
+                eval_segments.append(seg.strip())
+    if not eval_segments and query:
+        eval_segments.append(query)
+
+    query_eval_text = " ".join(eval_segments)
     std_terms = _extract_significant_terms(query_eval_text)
+    std_phrases = _extract_significant_phrases(query_eval_text)
 
     accepted_candidates: List[Dict[str, Any]] = []
 
@@ -422,11 +481,21 @@ def filter_and_validate_retrieval(
             logger.warning(f"Discarding candidate due to provenance failure: {prov_err}")
             continue
 
+        payload = candidate.get("payload", {})
+        if expected_course_id is not None:
+            cand_course = str(payload.get("course_id", "")).strip()
+            if cand_course != expected_course_id.strip():
+                logger.warning(
+                    f"Discarding cross-course candidate (expected '{expected_course_id}', got '{cand_course}')."
+                )
+                continue
+
         dense_score = candidate.get("dense_score")
         sparse_score = candidate.get("sparse_score")
         sparse_rank = candidate.get("sparse_rank")
-        chunk_text = candidate.get("payload", {}).get("chunk_text", "")
+        chunk_text = payload.get("chunk_text", "")
         chunk_lower = chunk_text.lower()
+        chunk_words = set(re.findall(r"\b[a-z]{3,}\b", chunk_lower))
 
         is_relevant = False
         relevance_reason = ""
@@ -444,20 +513,17 @@ def filter_and_validate_retrieval(
                     is_relevant = True
                     relevance_reason = f"exact_standard_id_match ({target_standard_id})"
 
-        # 4. Safe Hybrid Sparse & Key-Term Overlap Match
-        # Evaluates: positive sparse score, meaningful key-term overlap, safe dense floor
+        # 4. Safe Hybrid Sparse & Dynamic Key-Term Overlap Match
+        # Evaluates: positive sparse score, meaningful dynamic term/phrase overlap, safe dense floor
         if not is_relevant and sparse_score is not None and sparse_score > 0:
-            matched_terms = [t for t in std_terms if t in chunk_lower]
-            key_phrases = [
-                "composite figure", "composite figures", "decomposing", "decomposition",
-                "rectangular prism", "rectangular prisms", "unit cube", "unit cubes",
-                "cubic unit", "cubic units", "cubic centimeters", "cubic inches",
-                "right rectangular", "fractional edge", "base area", "associative property"
+            matched_terms = [
+                t for t in std_terms
+                if t in chunk_words or (len(t) >= 5 and t in chunk_lower)
             ]
-            has_domain_phrase = any(phrase in chunk_lower for phrase in key_phrases if phrase in query_eval_text.lower())
+            matched_phrases = [phrase for phrase in std_phrases if phrase in chunk_lower]
 
             is_meaningful_overlap = (
-                has_domain_phrase or
+                (bool(matched_phrases) and len(matched_terms) >= 2) or
                 len(matched_terms) >= 3 or
                 (len(matched_terms) >= 2 and sparse_rank is not None and sparse_rank <= 5)
             )
