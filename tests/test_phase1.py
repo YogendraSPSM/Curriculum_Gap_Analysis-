@@ -9,14 +9,17 @@ Tests:
 6. Hybrid Retrieval (RRF 1-based ranks, metadata filtering, LangChain Document output)
 """
 
+import io
+import json
 import os
 import shutil
 import tempfile
+from unittest.mock import MagicMock
 import pytest
 import numpy as np
 import pymupdf  # Modern PyMuPDF import
-from qdrant_client import QdrantClient
-from qdrant_client.http import models
+
+import config
 
 from rag.document_utils import (
     extract_document_content,
@@ -34,7 +37,7 @@ from rag.standards_parser import (
     _generate_record_id
 )
 from rag.chunker import CourseChunker, CourseChunk, _is_meaningless_noise
-from rag.embeddings import sort_sparse_lexical_weights
+from rag.bedrock_embeddings import BedrockEmbeddingProvider
 from rag.indexer import CourseIndexer
 from rag.retriever import compute_rrf_scores, AtlasCourseRetriever
 
@@ -200,18 +203,21 @@ def test_chunker_heading_preservation_and_token_bounds():
 # Group 4: Embeddings Tests
 # =====================================================================
 
-def test_sparse_index_ascending_sort():
-    raw_weights = {
-        512: 0.85,
-        12: 1.45,
-        10042: 0.32,
-        3: 2.10
-    }
-    indices, values = sort_sparse_lexical_weights(raw_weights)
-    # Check strictly ascending order of indices
-    assert indices == [3, 12, 512, 10042]
-    # Check aligned values
-    assert values == [2.10, 1.45, 0.85, 0.32]
+def test_bedrock_sparse_and_dense_vector_shapes():
+    mock_client = MagicMock()
+    vec = np.zeros(1024, dtype=np.float32)
+    vec[0] = 1.0
+    payload = json.dumps({"embedding": vec.tolist(), "inputTextTokenCount": 5}).encode("utf-8")
+    mock_client.invoke_model.return_value = {"body": io.BytesIO(payload)}
+
+    provider = BedrockEmbeddingProvider(dimensions=1024, client=mock_client)
+    dense_vecs, sparse_vecs = provider.encode_corpus(["5.GR.C.4 Measure volume using unit cubes."])
+    assert dense_vecs.shape == (1, 1024)
+    assert len(sparse_vecs) == 1
+    indices, values = sparse_vecs[0]
+    assert len(indices) > 0
+    assert indices == sorted(indices)
+    assert len(indices) == len(values)
 
 
 # =====================================================================
@@ -319,13 +325,22 @@ def test_rrf_scoring_one_based():
     assert fused[0]["sparse_rank"] in (1, 2)
 
 
-def test_bge_m3_real_model_and_hybrid_retriever_end_to_end(tmp_path):
-    """End-to-end integration test with real BGE-M3 model and local Qdrant."""
-    from rag.embeddings import EmbeddingEngine
+def test_bedrock_titan_mocked_and_hybrid_retriever_end_to_end(tmp_path):
+    """End-to-end integration test with Bedrock Titan V2 (mocked client) and local ChromaDB."""
     from rag.indexer import CourseIndexer
     from rag.retriever import AtlasCourseRetriever
 
-    engine = EmbeddingEngine()
+    mock_client = MagicMock()
+    vec = np.zeros(1024, dtype=np.float32)
+    vec[0] = 1.0
+    payload = json.dumps({"embedding": vec.tolist(), "inputTextTokenCount": 8}).encode("utf-8")
+    mock_client.invoke_model.side_effect = lambda **kwargs: {"body": io.BytesIO(payload)}
+
+    engine = BedrockEmbeddingProvider(
+        model_id=config.BEDROCK_EMBEDDING_MODEL_ID,
+        dimensions=1024,
+        client=mock_client,
+    )
     # 1. Verify dense dimension is 1024
     dense_vecs, sparse_vecs = engine.encode_corpus(["Python functions promote code reuse and modularity."])
     assert dense_vecs.shape == (1, 1024)
@@ -335,9 +350,15 @@ def test_bge_m3_real_model_and_hybrid_retriever_end_to_end(tmp_path):
     # Verify sparse indices are sorted ascending
     assert indices == sorted(indices)
 
-    # 2. Index into a test Qdrant collection
-    qdrant_dir = str(tmp_path / "qdrant_real_test")
-    indexer = CourseIndexer(qdrant_path=qdrant_dir, collection_name="real_test_chunks")
+    # 2. Index into a test ChromaDB collection
+    chroma_dir = str(tmp_path / "chroma_bedrock_test")
+    indexer = CourseIndexer(
+        chroma_path=chroma_dir,
+        collection_name="real_test_chunks",
+        vector_dim=1024,
+        embedding_provider="bedrock",
+        embedding_model=config.BEDROCK_EMBEDDING_MODEL_ID,
+    )
 
     chunk = CourseChunk(
         chunk_id="chk_001",
@@ -350,18 +371,25 @@ def test_bge_m3_real_model_and_hybrid_retriever_end_to_end(tmp_path):
         section_heading="Functions",
         chunk_text="Python functions promote code reuse and modularity.",
         token_count=8,
-        char_count=52
+        char_count=52,
+        embedding_provider="bedrock",
+        embedding_model=config.BEDROCK_EMBEDDING_MODEL_ID,
+        embedding_dimensions=1024,
     )
 
     indexer.upsert_chunks([chunk], dense_vecs, sparse_vecs, version=1)
 
     # 3. Retrieve using AtlasCourseRetriever (LangChain BaseRetriever)
     retriever = AtlasCourseRetriever(
-        qdrant_client=indexer.client,
+        collection=indexer.collection,
+        chroma_client=indexer.client,
         embedding_engine=engine,
         course_id="cs101",
         collection_name="real_test_chunks",
-        final_k=1
+        final_k=1,
+        expected_embedding_provider="bedrock",
+        expected_embedding_model=config.BEDROCK_EMBEDDING_MODEL_ID,
+        expected_embedding_dimensions=1024,
     )
 
     docs = retriever.invoke("reusable modular functions in Python")

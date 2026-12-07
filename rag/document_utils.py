@@ -1,16 +1,19 @@
-"""Document extraction and text processing module using PyMuPDF (fitz).
+"""Document extraction and text processing module using PyMuPDF and python-docx.
 
-Extracts text page-by-page from PDFs and pasted text strings.
-Provides page-relative header/footer repetition detection,
-scanned PDF detection, and document SHA-256 hashing.
+Extracts text from PDFs (page-by-page), Word (.docx) documents (preserving
+paragraphs, headings, and tables without inventing page numbers), plain text,
+and pasted text strings. Provides page-relative header/footer repetition
+detection, scanned PDF detection, and document SHA-256 hashing.
 """
 
 from __future__ import annotations
 import hashlib
+import io
 import re
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional, Union
+from typing import List, Optional, Tuple, Union
 import pymupdf  # Modern PyMuPDF import
 
 import config
@@ -21,10 +24,15 @@ class ScannedDocumentException(Exception):
     pass
 
 
+class CorruptDocumentException(ValueError):
+    """Raised when a document file is corrupt or fails format validation."""
+    pass
+
+
 @dataclass
 class PageContent:
-    """Represents text extracted from a single document page."""
-    page_number: int  # 1-indexed
+    """Represents text extracted from a document page or logical section."""
+    page_number: Optional[int]  # 1-indexed for PDFs; None for DOCX/non-paginated sources
     text: str
     headings: List[str] = field(default_factory=list)
 
@@ -46,6 +54,14 @@ def compute_sha256(content: Union[str, bytes]) -> str:
     if isinstance(content, str):
         content = content.encode("utf-8")
     return hashlib.sha256(content).hexdigest()
+
+
+def _build_deterministic_document_id(course_id: str, filename: str) -> str:
+    """Build a content-independent, course-scoped document ID for safe version tracking."""
+    stem = Path(filename).stem
+    slug = re.sub(r"[^A-Za-z0-9_-]+", "_", stem).strip("_")[:40] or "doc"
+    identity_hash = compute_sha256(f"{course_id.strip()}::{filename.strip()}")[:8]
+    return f"doc_{slug}_{identity_hash}"
 
 
 def normalize_whitespace(text: str) -> str:
@@ -116,6 +132,79 @@ def _detect_repeated_margin_blocks(
     return repeated
 
 
+def extract_docx_text_and_headings(
+    file_bytes: bytes,
+    filename: str = "document.docx",
+) -> Tuple[str, List[str]]:
+    """Validate and extract text, headings, and tables from a .docx payload."""
+    if not file_bytes:
+        raise ValueError(f"Word document '{filename}' is empty (0 bytes).")
+
+    try:
+        with zipfile.ZipFile(io.BytesIO(file_bytes)) as zf:
+            if "word/document.xml" not in zf.namelist():
+                raise CorruptDocumentException(
+                    f"Word document '{filename}' is invalid or missing document content."
+                )
+    except CorruptDocumentException:
+        raise
+    except (zipfile.BadZipFile, OSError) as exc:
+        raise CorruptDocumentException(
+            f"Word document '{filename}' is corrupt or not a valid .docx archive."
+        ) from exc
+
+    try:
+        from docx import Document
+        from docx.oxml.table import CT_Tbl
+        from docx.oxml.text.paragraph import CT_P
+        from docx.table import Table
+        from docx.text.paragraph import Paragraph
+
+        doc = Document(io.BytesIO(file_bytes))
+    except Exception as exc:
+        raise CorruptDocumentException(
+            f"Failed to read Word document '{filename}'. File may be corrupt or encrypted."
+        ) from exc
+
+    blocks: List[str] = []
+    headings: List[str] = []
+
+    body = doc.element.body
+    for child in body.iterchildren():
+        if isinstance(child, CT_P):
+            para = Paragraph(child, doc)
+            text = normalize_whitespace(para.text)
+            if not text:
+                continue
+            style_name = (para.style.name or "").strip().lower() if para.style is not None else ""
+            if style_name.startswith("heading") or style_name in {"title", "subtitle"}:
+                headings.append(text)
+            blocks.append(text)
+        elif isinstance(child, CT_Tbl):
+            table = Table(child, doc)
+            row_lines: List[str] = []
+            for row in table.rows:
+                seen_tc = set()
+                cell_texts: List[str] = []
+                for cell in row.cells:
+                    if cell._tc in seen_tc:
+                        continue
+                    seen_tc.add(cell._tc)
+                    cleaned_cell = " ".join(normalize_whitespace(cell.text).splitlines()).strip()
+                    if cleaned_cell:
+                        cell_texts.append(cleaned_cell)
+                if cell_texts:
+                    row_lines.append(" | ".join(cell_texts))
+            if row_lines:
+                blocks.append("\n".join(row_lines))
+
+    full_text = normalize_whitespace("\n\n".join(blocks))
+    if not full_text:
+        raise ValueError(f"Word document '{filename}' contains no extractable text.")
+
+    return full_text, headings
+
+
 def extract_document_content(
     source: Union[str, Path],
     course_id: str,
@@ -123,7 +212,7 @@ def extract_document_content(
     filename: Optional[str] = None,
     is_pasted: bool = False
 ) -> ExtractedDocument:
-    """Extract text and metadata from a PDF file path or pasted text.
+    """Extract text and metadata from a PDF, DOCX, text file path, or pasted text.
 
     Args:
         source: File path (Path/str) or raw pasted text string.
@@ -136,25 +225,32 @@ def extract_document_content(
         ExtractedDocument instance.
 
     Raises:
-        FileNotFoundError: If PDF path does not exist.
+        FileNotFoundError: If file path does not exist.
         ScannedDocumentException: If PDF is an image-only scanned document.
+        CorruptDocumentException: If document is corrupt or invalid format.
         ValueError: If empty content is provided.
     """
+    if not course_id or not str(course_id).strip():
+        raise ValueError("course_id is required for document extraction.")
+    normalized_course_id = str(course_id).strip()
+
     if is_pasted:
         raw_text = str(source).strip()
         if not raw_text:
             raise ValueError("Pasted text cannot be empty.")
 
         doc_hash = compute_sha256(raw_text)
-        assigned_filename = filename or f"pasted_text_{doc_hash[:8]}.txt"
-        assigned_doc_id = document_id or f"doc_{doc_hash[:12]}"
+        assigned_filename = filename or "pasted_text_content.txt"
+        assigned_doc_id = document_id or _build_deterministic_document_id(
+            normalized_course_id, assigned_filename
+        )
 
         cleaned_text = normalize_whitespace(raw_text)
         page = PageContent(page_number=1, text=cleaned_text, headings=[])
 
         return ExtractedDocument(
             document_id=assigned_doc_id,
-            course_id=course_id,
+            course_id=normalized_course_id,
             filename=assigned_filename,
             document_hash=doc_hash,
             pages=[page],
@@ -162,23 +258,56 @@ def extract_document_content(
             is_pasted=True
         )
 
-    # Process PDF File
-    pdf_path = Path(source).resolve()
-    if not pdf_path.exists():
-        raise FileNotFoundError(f"PDF file not found at: {pdf_path}")
+    # Process File Path (.pdf, .docx, .txt, .md)
+    file_path = Path(source).resolve()
+    if not file_path.exists():
+        raise FileNotFoundError(f"Document file not found at: {file_path}")
 
-    file_bytes = pdf_path.read_bytes()
+    file_bytes = file_path.read_bytes()
     if len(file_bytes) == 0:
-        raise ValueError(f"PDF file is empty: {pdf_path}")
+        raise ValueError(f"Document file is empty: {file_path}")
 
     doc_hash = compute_sha256(file_bytes)
-    assigned_filename = filename or pdf_path.name
-    assigned_doc_id = document_id or f"doc_{pdf_path.stem}_{doc_hash[:8]}"
+    assigned_filename = filename or file_path.name
+    assigned_doc_id = document_id or _build_deterministic_document_id(
+        normalized_course_id, assigned_filename
+    )
 
+    ext = file_path.suffix.lower()
+    if ext == ".docx":
+        cleaned_text, headings = extract_docx_text_and_headings(
+            file_bytes=file_bytes,
+            filename=assigned_filename,
+        )
+        return ExtractedDocument(
+            document_id=assigned_doc_id,
+            course_id=normalized_course_id,
+            filename=assigned_filename,
+            document_hash=doc_hash,
+            pages=[PageContent(page_number=None, text=cleaned_text, headings=headings)],
+            raw_char_count=len(cleaned_text),
+            is_pasted=False,
+        )
+
+    if ext in {".txt", ".md"}:
+        cleaned_text = normalize_whitespace(file_bytes.decode("utf-8", errors="replace"))
+        if not cleaned_text:
+            raise ValueError(f"Text file '{assigned_filename}' contains no extractable text.")
+        return ExtractedDocument(
+            document_id=assigned_doc_id,
+            course_id=normalized_course_id,
+            filename=assigned_filename,
+            document_hash=doc_hash,
+            pages=[PageContent(page_number=None, text=cleaned_text, headings=[])],
+            raw_char_count=len(cleaned_text),
+            is_pasted=False,
+        )
+
+    # Process PDF File (existing PyMuPDF pipeline preserved unchanged)
     doc = pymupdf.open(stream=file_bytes, filetype="pdf")
     try:
         if len(doc) == 0:
-            raise ValueError(f"PDF has 0 pages: {pdf_path}")
+            raise ValueError(f"PDF has 0 pages: {file_path}")
 
         raw_pages_text = [page.get_text("text") for page in doc]
 
@@ -232,7 +361,7 @@ def extract_document_content(
 
         return ExtractedDocument(
             document_id=assigned_doc_id,
-            course_id=course_id,
+            course_id=normalized_course_id,
             filename=assigned_filename,
             document_hash=doc_hash,
             pages=extracted_pages,

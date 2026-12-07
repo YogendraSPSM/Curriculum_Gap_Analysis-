@@ -99,10 +99,11 @@ async def map_course_content(
         target_standards = standards
         if not target_standards:
             std_resp = await mcp_client.call_tool("get_standard_items", {})
-            if std_resp.get("status") != "SUCCESS":
-                raise RuntimeError(
-                    f"Failed to retrieve standards via MCP: {std_resp.get('message', std_resp)}"
-                )
+            if not isinstance(std_resp, dict) or std_resp.get("status") != "SUCCESS":
+                err_msg = std_resp.get("message", std_resp) if isinstance(std_resp, dict) else std_resp
+                raise RuntimeError(f"Failed to retrieve standards via MCP: {err_msg}")
+            if not isinstance(std_resp.get("standards"), list):
+                raise RuntimeError("Malformed MCP standards response: 'standards' must be a list.")
             target_standards = std_resp.get("standards", [])
 
         if not target_standards:
@@ -111,11 +112,13 @@ async def map_course_content(
 
         logger.info(f"Mapping {len(target_standards)} standards against course '{course_id}'...")
 
+        valid_retrieval_statuses = {"SUCCESS", config.EVIDENCE_NO_MATCH_SENTINEL}
+
         # 2. Query course content for each standard
         for std in target_standards:
+            sid = std.get("standard_id", std.get("record_id", "unknown"))
             queries = formulate_standard_queries(std)
             combined_chunks: Dict[str, Dict[str, Any]] = {}
-            last_status = config.EVIDENCE_NO_MATCH_SENTINEL
 
             for query in queries:
                 search_args = {
@@ -125,22 +128,56 @@ async def map_course_content(
                 }
 
                 search_resp = await mcp_client.call_tool("search_course_content", search_args)
-                status = search_resp.get("status", "ERROR")
+                if not isinstance(search_resp, dict):
+                    raise RuntimeError(
+                        f"Malformed MCP retrieval response for standard '{sid}': "
+                        f"expected dict, got {type(search_resp).__name__}."
+                    )
 
-                # Infrastructure error propagation: never treat retrieval errors as valid empty evidence
-                if status == "ERROR":
-                    err_msg = search_resp.get("message", "Unknown retrieval error from MCP tool.")
-                    sid = std.get("standard_id", std.get("record_id", "unknown"))
-                    logger.error(f"Retrieval error for standard '{sid}': {err_msg}")
-                    raise RuntimeError(f"Course retrieval error for standard '{sid}': {err_msg}")
+                status = search_resp.get("status")
+                if status not in valid_retrieval_statuses:
+                    err_msg = (
+                        search_resp.get("message")
+                        or search_resp.get("content")
+                        or search_resp.get("result")
+                        or f"Unexpected MCP retrieval status '{status}'"
+                    )
+                    logger.error(f"Retrieval technical failure for standard '{sid}' (status={status!r}): {err_msg}")
+                    raise RuntimeError(
+                        f"Course retrieval technical error (status={status!r}) for standard '{sid}': {err_msg}"
+                    )
 
+                raw_evidence = search_resp.get("evidence")
                 if status == "SUCCESS":
-                    last_status = "SUCCESS"
-
-                for chunk in search_resp.get("evidence", []):
-                    cid = chunk.get("chunk_id")
-                    if cid and cid not in combined_chunks:
-                        combined_chunks[cid] = chunk
+                    if not isinstance(raw_evidence, list):
+                        raise RuntimeError(
+                            f"Malformed MCP SUCCESS response for standard '{sid}': 'evidence' must be a list."
+                        )
+                    for chunk in raw_evidence:
+                        if not isinstance(chunk, dict):
+                            raise RuntimeError(
+                                f"Malformed evidence item for standard '{sid}': expected dict."
+                            )
+                        cid = chunk.get("chunk_id")
+                        if not isinstance(cid, str) or not cid.strip():
+                            raise RuntimeError(
+                                f"Malformed evidence item for standard '{sid}': missing valid 'chunk_id'."
+                            )
+                        chunk_course = chunk.get("course_id")
+                        if chunk_course is not None and str(chunk_course).strip() != course_id:
+                            raise RuntimeError(
+                                f"Cross-course evidence contamination detected for standard '{sid}': "
+                                f"expected course '{course_id}', got '{chunk_course}'."
+                            )
+                        if cid not in combined_chunks:
+                            combined_chunks[cid] = chunk
+                else:
+                    # NO_RELEVANT_EVIDENCE_FOUND
+                    if raw_evidence is not None and (not isinstance(raw_evidence, list) or len(raw_evidence) > 0):
+                        raise RuntimeError(
+                            f"Malformed MCP {config.EVIDENCE_NO_MATCH_SENTINEL} response for standard '{sid}': "
+                            "unexpected non-empty evidence payload."
+                        )
 
             evidence = list(combined_chunks.values())[:7]
             bundle_status = "SUCCESS" if evidence else config.EVIDENCE_NO_MATCH_SENTINEL

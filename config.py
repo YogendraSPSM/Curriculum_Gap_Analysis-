@@ -6,6 +6,7 @@ Qdrant settings, and hybrid retrieval thresholds.
 
 import os
 from pathlib import Path
+from typing import Optional
 from dotenv import load_dotenv
 
 # Base Paths
@@ -16,27 +17,36 @@ DATA_DIR = PROJECT_ROOT / "data"
 load_dotenv(PROJECT_ROOT / ".env")
 UPLOADS_DIR = DATA_DIR / "uploads"
 PROCESSED_DIR = DATA_DIR / "processed"
-QDRANT_DIR = DATA_DIR / "qdrant"
+CHROMA_DIR = DATA_DIR / "chroma"
+QDRANT_DIR = DATA_DIR / "qdrant"  # Legacy migration reference (inactive)
 REPORTS_DIR = DATA_DIR / "reports"
 
 # Create standard directories if they do not exist
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
-QDRANT_DIR.mkdir(parents=True, exist_ok=True)
+CHROMA_DIR.mkdir(parents=True, exist_ok=True)
 REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
-# Qdrant Vector DB Settings
-QDRANT_COLLECTION_NAME = "course_chunks"
+# ChromaDB Vector DB Settings
+CHROMA_COLLECTION_NAME = "course_chunks"
+QDRANT_COLLECTION_NAME = CHROMA_COLLECTION_NAME  # Legacy alias for migration reference
 DENSE_VECTOR_NAME = "dense"
 SPARSE_VECTOR_NAME = "sparse"
 DENSE_VECTOR_DIM = 1024
 
-# Embedding Model Configuration
-EMBEDDING_MODEL_NAME = "BAAI/bge-m3"
-# Conservative batch sizes: start CPU at 1 or 2 as requested
-CPU_EMBEDDING_BATCH_SIZE = 2
-GPU_EMBEDDING_BATCH_SIZE = 16
-MAX_INPUT_LENGTH = 8192
+# Embedding Model Configuration (AWS Bedrock Amazon Titan Text Embeddings V2 only)
+EMBEDDING_PROVIDER = os.getenv("EMBEDDING_PROVIDER", "bedrock").lower().strip()
+
+# AWS Bedrock Embeddings Configuration (Amazon Titan Text Embeddings V2)
+AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID", "")
+AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY", "")
+AWS_DEFAULT_REGION = (os.getenv("AWS_DEFAULT_REGION", "") or os.getenv("AWS_REGION", "")).strip()
+BEDROCK_EMBEDDING_MODEL_ID = os.getenv("BEDROCK_EMBEDDING_MODEL_ID", "amazon.titan-embed-text-v2:0").strip()
+BEDROCK_EMBEDDING_DIMENSIONS = int(os.getenv("BEDROCK_EMBEDDING_DIMENSIONS", "1024"))
+BEDROCK_EMBEDDING_NORMALIZE = os.getenv("BEDROCK_EMBEDDING_NORMALIZE", "true").lower().strip() in (
+    "1", "true", "yes"
+)
+SUPPORTED_TITAN_DIMENSIONS = (256, 512, 1024)
 
 # Chunking Configuration (Tokenizer-aware)
 CHUNK_SIZE = 750       # Target tokens
@@ -118,5 +128,79 @@ def get_active_model_display_name() -> str:
     if provider == "gemini":
         return f"Google Gemini ({model})"
     return f"NVIDIA ({model})"
+
+
+def get_active_embedding_provider() -> str:
+    """Return the normalized active embedding provider ('bedrock' only).
+
+    Raises ValueError for unsupported values rather than silently falling back.
+    """
+    raw = os.getenv("EMBEDDING_PROVIDER", EMBEDDING_PROVIDER).lower().strip()
+    if raw == "bedrock":
+        return "bedrock"
+    raise ValueError(
+        f"Unsupported EMBEDDING_PROVIDER '{raw}'. "
+        "Only 'bedrock' (AWS Bedrock Amazon Titan Text Embeddings V2) is supported."
+    )
+
+
+def _validate_bedrock_provider(provider: Optional[str]) -> str:
+    """Ensure any explicit provider argument strictly resolves to 'bedrock'."""
+    if provider is None:
+        return get_active_embedding_provider()
+    normalized = provider.lower().strip()
+    if normalized != "bedrock":
+        raise ValueError(
+            f"Unsupported embedding provider '{provider}'. "
+            "Only 'bedrock' (AWS Bedrock Amazon Titan Text Embeddings V2) is supported."
+        )
+    return "bedrock"
+
+
+def get_active_embedding_model_id(provider: Optional[str] = None) -> str:
+    """Return the configured AWS Bedrock Titan embedding model identifier."""
+    _validate_bedrock_provider(provider)
+    model_id = os.getenv("BEDROCK_EMBEDDING_MODEL_ID", BEDROCK_EMBEDDING_MODEL_ID).strip()
+    if not model_id:
+        raise ValueError("BEDROCK_EMBEDDING_MODEL_ID cannot be empty.")
+    return model_id
+
+
+def get_active_embedding_dimensions(provider: Optional[str] = None) -> int:
+    """Return dense vector dimensions for AWS Bedrock Titan Text Embeddings V2."""
+    _validate_bedrock_provider(provider)
+    raw_dims = os.getenv("BEDROCK_EMBEDDING_DIMENSIONS", str(BEDROCK_EMBEDDING_DIMENSIONS))
+    try:
+        dims = int(raw_dims)
+    except ValueError as exc:
+        raise ValueError(f"Invalid BEDROCK_EMBEDDING_DIMENSIONS '{raw_dims}': must be 256, 512, or 1024.") from exc
+    if dims not in SUPPORTED_TITAN_DIMENSIONS:
+        raise ValueError(
+            f"Unsupported Titan V2 embedding dimension {dims}. Supported values: {SUPPORTED_TITAN_DIMENSIONS}."
+        )
+    return dims
+
+
+def get_chroma_collection_name(
+    provider: Optional[str] = None,
+    dimensions: Optional[int] = None,
+) -> str:
+    """Return the Bedrock-isolated ChromaDB collection name (kept separate from legacy collections)."""
+    active = _validate_bedrock_provider(provider)
+    dims = dimensions if dimensions is not None else get_active_embedding_dimensions(active)
+    if dims not in SUPPORTED_TITAN_DIMENSIONS:
+        raise ValueError(
+            f"Unsupported Titan V2 embedding dimension {dims}. Supported values: {SUPPORTED_TITAN_DIMENSIONS}."
+        )
+    model_slug = get_active_embedding_model_id(active).replace(":", "_").replace(".", "_").replace("-", "_")
+    return f"{CHROMA_COLLECTION_NAME}_{active}_{model_slug}_{dims}"
+
+
+def get_qdrant_collection_name(
+    provider: Optional[str] = None,
+    dimensions: Optional[int] = None,
+) -> str:
+    """Backwards-compatible alias delegating to get_chroma_collection_name."""
+    return get_chroma_collection_name(provider=provider, dimensions=dimensions)
 
 

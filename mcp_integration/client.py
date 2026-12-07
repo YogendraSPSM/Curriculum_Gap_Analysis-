@@ -17,6 +17,8 @@ from typing import Any, Dict, List, Optional, Union
 from mcp.client import Client
 from mcp.client.stdio import StdioServerParameters
 
+import config
+
 logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -121,14 +123,45 @@ class AtlasMCPClient:
         call_args = arguments or {}
         result = await self.client.call_tool(name=name, arguments=call_args)
 
+        is_error = bool(getattr(result, "isError", False))
+
         # Extract text content from the MCP result
         if result.content and len(result.content) > 0:
             first_block = result.content[0]
-            raw_text = getattr(first_block, "text", "")
+            raw_text = getattr(first_block, "text", None)
+            if not isinstance(raw_text, str) or not raw_text.strip():
+                return {
+                    "status": "EMPTY_RESPONSE",
+                    "message": "MCP tool returned empty response text.",
+                    "result": str(result),
+                }
             try:
-                return json.loads(raw_text)
+                parsed = json.loads(raw_text)
             except (json.JSONDecodeError, TypeError):
-                return {"status": "RAW_TEXT", "content": raw_text}
+                return {
+                    "status": "RAW_TEXT",
+                    "content": raw_text,
+                    "message": "MCP tool returned non-JSON raw text response.",
+                }
 
-        return {"status": "EMPTY_RESPONSE", "result": str(result)}
+            if not isinstance(parsed, dict):
+                return {
+                    "status": "MALFORMED_RESPONSE",
+                    "content": parsed,
+                    "message": f"Expected JSON object from MCP tool, got {type(parsed).__name__}.",
+                }
+
+            if is_error and parsed.get("status") in (None, "SUCCESS", config.EVIDENCE_NO_MATCH_SENTINEL):
+                return {
+                    "status": "ERROR",
+                    "message": parsed.get("message") or raw_text,
+                    "raw_response": parsed,
+                }
+            return parsed
+
+        return {
+            "status": "EMPTY_RESPONSE",
+            "message": "MCP tool returned empty response content.",
+            "result": str(result),
+        }
 

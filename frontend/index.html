@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Curriculum Gap Analysis</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="brand-block">
+        <div class="brand-badge" aria-hidden="true">CGA</div>
+        <div>
+          <h1 class="brand-title">Curriculum Gap Analysis</h1>
+          <p class="brand-subtitle">
+            Standards-aligned course evaluation, evidence traceability, and actionable gap reporting
+          </p>
+        </div>
+      </div>
+      <div class="header-status">
+        <span id="health-pill" class="health-pill health-loading" role="status" aria-live="polite">
+          Checking backend…
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Global Alert Banner -->
+    <div id="global-alert" class="alert hidden" role="alert" aria-live="assertive"></div>
+
+    <!-- Stepper Overview -->
+    <nav class="workflow-stepper" aria-label="Analysis Workflow Steps">
+      <div class="step-item active" data-step="1">
+        <span class="step-num">1</span>
+        <span class="step-label">Upload Documents</span>
+      </div>
+      <div class="step-connector" aria-hidden="true"></div>
+      <div class="step-item" data-step="2">
+        <span class="step-num">2</span>
+        <span class="step-label">Run Analysis</span>
+      </div>
+      <div class="step-connector" aria-hidden="true"></div>
+      <div class="step-item" data-step="3">
+        <span class="step-num">3</span>
+        <span class="step-label">Review Results</span>
+      </div>
+      <div class="step-connector" aria-hidden="true"></div>
+      <div class="step-item" data-step="4">
+        <span class="step-num">4</span>
+        <span class="step-label">Export Reports</span>
+      </div>
+    </nav>
+
+    <!-- Step 1 & Step 2: Setup, Upload & Run -->
+    <section class="card setup-card" aria-labelledby="setup-heading">
+      <div class="card-header-row">
+        <div>
+          <h2 id="setup-heading" class="section-title">Step 1 — Upload or Paste Course &amp; Target Standards</h2>
+          <p class="section-desc">
+            Provide a Course ID and supply both inputs via PDF, Word (.docx), or pasted text.
+          </p>
+        </div>
+        <div class="history-control">
+          <label for="recent-analyses-select" class="input-label-inline">Load Previous Run</label>
+          <div class="history-select-row">
+            <select id="recent-analyses-select" class="select-input">
+              <option value="">Select a saved analysis…</option>
+            </select>
+            <button id="refresh-analyses-btn" type="button" class="btn btn-ghost btn-sm" title="Refresh saved runs">
+              Refresh
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="course-id-row">
+        <div class="form-group course-id-group">
+          <label for="course-id-input" class="form-label">
+            Course ID <span class="required-mark">*</span>
+          </label>
+          <input
+            id="course-id-input"
+            type="text"
+            class="text-input"
+            placeholder="e.g. Grade5-ELA, Grade5-Math-U1, BIO-101"
+            autocomplete="off"
+          />
+          <p class="field-hint">Each course ID isolates indexed curriculum evidence in ChromaDB.</p>
+        </div>
+      </div>
+
+      <div class="upload-grid">
+        <!-- Input A: Course Content (PDF, DOCX, or Paste Text) -->
+        <div class="upload-panel">
+          <div class="upload-panel-header">
+            <span class="input-tag">Input A</span>
+            <h3>Existing Course Content</h3>
+          </div>
+          <div class="mode-selector" role="tablist" aria-label="Course content input method">
+            <button type="button" class="mode-btn active" role="tab" aria-selected="true" data-target="course" data-mode="pdf">PDF Upload</button>
+            <button type="button" class="mode-btn" role="tab" aria-selected="false" data-target="course" data-mode="docx">Word (.docx)</button>
+            <button type="button" class="mode-btn" role="tab" aria-selected="false" data-target="course" data-mode="text">Paste Text</button>
+          </div>
+
+          <div id="course-file-panel" class="input-mode-panel">
+            <p id="course-upload-help" class="upload-help">Upload a course syllabus, lesson guide, or curriculum unit PDF.</p>
+            <div class="file-input-wrap">
+              <input id="course-file-input" type="file" accept=".pdf,application/pdf" class="file-input" />
+              <label for="course-file-input" class="file-drop-label" id="course-file-label">
+                <span id="course-file-drop-title" class="file-drop-title">Choose Course PDF</span>
+                <span class="file-drop-sub" id="course-file-name">No file selected</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="course-text-panel" class="input-mode-panel hidden">
+            <p class="upload-help">Paste course syllabus, lesson content, or curriculum text directly below.</p>
+            <label for="course-text-input" class="sr-only">Paste course content text</label>
+            <textarea
+              id="course-text-input"
+              class="textarea-input"
+              rows="6"
+              placeholder="Paste course curriculum content, lesson summaries, or syllabus text here..."
+            ></textarea>
+          </div>
+
+          <div class="upload-actions">
+            <button id="upload-course-btn" type="button" class="btn btn-secondary">
+              Upload Course PDF
+            </button>
+            <span id="course-upload-badge" class="upload-badge hidden"></span>
+          </div>
+          <div id="course-upload-feedback" class="inline-feedback hidden" aria-live="polite"></div>
+        </div>
+
+        <!-- Input B: Target Educational Standards (PDF, DOCX, or Paste Text) -->
+        <div class="upload-panel">
+          <div class="upload-panel-header">
+            <span class="input-tag input-tag-teal">Input B</span>
+            <h3>Target Educational Standards</h3>
+          </div>
+          <div class="mode-selector" role="tablist" aria-label="Target standards input method">
+            <button type="button" class="mode-btn active" role="tab" aria-selected="true" data-target="standards" data-mode="pdf">PDF Upload</button>
+            <button type="button" class="mode-btn" role="tab" aria-selected="false" data-target="standards" data-mode="docx">Word (.docx)</button>
+            <button type="button" class="mode-btn" role="tab" aria-selected="false" data-target="standards" data-mode="text">Paste Text</button>
+          </div>
+
+          <div id="standards-file-panel" class="input-mode-panel">
+            <p id="standards-upload-help" class="upload-help">Upload the target educational standards framework PDF.</p>
+            <div class="file-input-wrap">
+              <input id="standards-file-input" type="file" accept=".pdf,application/pdf" class="file-input" />
+              <label for="standards-file-input" class="file-drop-label" id="standards-file-label">
+                <span id="standards-file-drop-title" class="file-drop-title">Choose Standards PDF</span>
+                <span class="file-drop-sub" id="standards-file-name">No file selected</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="standards-text-panel" class="input-mode-panel hidden">
+            <p class="upload-help">Paste target educational standards text directly below.</p>
+            <label for="standards-text-input" class="sr-only">Paste target educational standards text</label>
+            <textarea
+              id="standards-text-input"
+              class="textarea-input"
+              rows="6"
+              placeholder="Paste target educational standards here (e.g., RI.5.1, 5.GR.C.4, or Standard ID / Description blocks)..."
+            ></textarea>
+          </div>
+
+          <div class="upload-actions">
+            <button id="upload-standards-btn" type="button" class="btn btn-secondary">
+              Upload Standards PDF
+            </button>
+            <span id="standards-upload-badge" class="upload-badge hidden"></span>
+          </div>
+          <div id="standards-upload-feedback" class="inline-feedback hidden" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <!-- Step 2: Run Analysis -->
+      <div class="run-bar">
+        <div class="run-bar-info">
+          <h2 class="section-title-sm">Step 2 — Run Analysis</h2>
+          <p id="run-readiness-text" class="section-desc-sm">
+            Provide both Course Content and Target Standards (PDF, Word .docx, or pasted text) and enter a Course ID to run gap analysis.
+          </p>
+        </div>
+        <div class="run-bar-actions">
+          <button id="reset-btn" type="button" class="btn btn-ghost">Reset</button>
+          <button id="run-analysis-btn" type="button" class="btn btn-primary">
+            Run Curriculum Gap Analysis
+          </button>
+        </div>
+      </div>
+
+      <!-- Loading State (No fabricated percentages) -->
+      <div id="loading-panel" class="loading-panel hidden" role="status" aria-live="polite" aria-busy="true">
+        <div class="spinner" aria-hidden="true"></div>
+        <div>
+          <div id="loading-title" class="loading-title">Processing curriculum gap analysis…</div>
+          <div id="loading-subtitle" class="loading-subtitle">
+            Mapping course evidence, evaluating standards, and generating reports. Please wait.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Execution Failure Panel (Strictly separate from genuine curriculum gaps) -->
+    <section id="execution-failure-panel" class="card failure-card hidden" role="alert">
+      <div class="failure-header">
+        <span class="status-badge badge-failed">Execution Failed</span>
+        <span id="failure-analysis-id" class="meta-mono"></span>
+      </div>
+      <h2 class="failure-title">Analysis Execution Could Not Complete</h2>
+      <p id="failure-message" class="failure-message"></p>
+      <p class="failure-note">
+        Technical and retrieval failures are reported here separately and are never counted as curriculum gaps.
+      </p>
+    </section>
+
+    <!-- Step 3 & Step 4: Results & Export -->
+    <section id="results-section" class="results-section hidden" aria-labelledby="results-heading">
+      <!-- Summary + Export Card -->
+      <div class="card summary-card">
+        <div class="summary-top">
+          <div>
+            <div class="summary-eyebrow">Analysis Results</div>
+            <h2 id="results-heading" class="section-title">
+              Course: <span id="result-course-id"></span>
+            </h2>
+            <div class="summary-meta">
+              <span>Run ID: <code id="result-analysis-id"></code></span>
+              <span>Model: <code id="result-model-used"></code></span>
+              <span>Generated: <span id="result-generated-at"></span></span>
+              <span id="result-exec-badge"></span>
+            </div>
+          </div>
+
+          <!-- Step 4: Export Reports -->
+          <div class="export-panel" aria-label="Step 4 Export Reports">
+            <div class="export-label">Step 4 — Export Reports</div>
+            <div class="export-buttons">
+              <a id="download-json-btn" class="btn btn-export disabled" href="#" download>
+                Download JSON
+              </a>
+              <a id="download-csv-btn" class="btn btn-export disabled" href="#" download>
+                Download CSV
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Incomplete Evaluation Warning Banner -->
+        <div id="incomplete-banner" class="alert alert-warning hidden" role="alert"></div>
+
+        <!-- KPI Metrics Grid -->
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-navy">
+            <div class="kpi-label">Overall Coverage</div>
+            <div id="kpi-coverage-pct" class="kpi-value">0.0%</div>
+            <div class="kpi-sub">Across evaluated standards</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Total Standards</div>
+            <div id="kpi-total" class="kpi-value">0</div>
+            <div id="kpi-evaluated-sub" class="kpi-sub">0 evaluated</div>
+          </div>
+          <div class="kpi-card kpi-green">
+            <div class="kpi-label">Covered</div>
+            <div id="kpi-covered" class="kpi-value">0</div>
+          </div>
+          <div class="kpi-card kpi-amber">
+            <div class="kpi-label">Partially Covered</div>
+            <div id="kpi-partial" class="kpi-value">0</div>
+          </div>
+          <div class="kpi-card kpi-red">
+            <div class="kpi-label">Gap</div>
+            <div id="kpi-gap" class="kpi-value">0</div>
+          </div>
+          <div class="kpi-card kpi-slate">
+            <div class="kpi-label">No Evidence Found</div>
+            <div id="kpi-no-evidence" class="kpi-value">0</div>
+          </div>
+          <div id="kpi-failed-card" class="kpi-card kpi-failed hidden">
+            <div class="kpi-label">Failed / Incomplete</div>
+            <div id="kpi-failed" class="kpi-value">0</div>
+            <div class="kpi-sub">Excluded from gaps</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 3: Four Result Sections -->
+      <div class="card results-tabs-card">
+        <div class="tabs-bar" role="tablist" aria-label="Result Sections">
+          <button
+            class="tab-btn active"
+            role="tab"
+            aria-selected="true"
+            aria-controls="tab-coverage-matrix"
+            data-tab="tab-coverage-matrix"
+            type="button"
+          >
+            1. Coverage Matrix <span id="tab-count-matrix" class="tab-count">0</span>
+          </button>
+          <button
+            class="tab-btn"
+            role="tab"
+            aria-selected="false"
+            aria-controls="tab-prioritized-gaps"
+            data-tab="tab-prioritized-gaps"
+            type="button"
+          >
+            2. Prioritized Gaps <span id="tab-count-gaps" class="tab-count">0</span>
+          </button>
+          <button
+            class="tab-btn"
+            role="tab"
+            aria-selected="false"
+            aria-controls="tab-recommendations"
+            data-tab="tab-recommendations"
+            type="button"
+          >
+            3. Recommendations <span id="tab-count-recs" class="tab-count">0</span>
+          </button>
+          <button
+            class="tab-btn"
+            role="tab"
+            aria-selected="false"
+            aria-controls="tab-evidence"
+            data-tab="tab-evidence"
+            type="button"
+          >
+            4. Evidence &amp; Provenance <span id="tab-count-evidence" class="tab-count">0</span>
+          </button>
+        </div>
+
+        <!-- Tab 1: Coverage Matrix -->
+        <div id="tab-coverage-matrix" class="tab-panel active" role="tabpanel">
+          <div class="panel-toolbar">
+            <div class="toolbar-field">
+              <label for="matrix-status-filter" class="sr-only">Filter by status</label>
+              <select id="matrix-status-filter" class="select-input">
+                <option value="ALL">All Statuses</option>
+                <option value="Covered">Covered</option>
+                <option value="Partially Covered">Partially Covered</option>
+                <option value="Gap">Gap</option>
+                <option value="No Evidence Found">No Evidence Found</option>
+                <option value="FAILED">Failed / Incomplete</option>
+              </select>
+            </div>
+            <div class="toolbar-field toolbar-search">
+              <label for="matrix-search-input" class="sr-only">Search standards</label>
+              <input
+                id="matrix-search-input"
+                type="search"
+                class="text-input"
+                placeholder="Filter by standard ID, concept, or rationale…"
+              />
+            </div>
+            <div id="matrix-filter-summary" class="toolbar-summary"></div>
+          </div>
+          <div id="coverage-matrix-list" class="cards-stack"></div>
+        </div>
+
+        <!-- Tab 2: Prioritized Gaps -->
+        <div id="tab-prioritized-gaps" class="tab-panel hidden" role="tabpanel">
+          <div class="panel-toolbar">
+            <div class="toolbar-field">
+              <label for="gaps-priority-filter" class="sr-only">Filter by priority</label>
+              <select id="gaps-priority-filter" class="select-input">
+                <option value="ALL">All Priorities</option>
+                <option value="High">High Priority</option>
+                <option value="Medium">Medium Priority</option>
+                <option value="Low">Low Priority</option>
+              </select>
+            </div>
+            <div id="gaps-filter-summary" class="toolbar-summary"></div>
+          </div>
+          <div id="prioritized-gaps-list" class="cards-stack"></div>
+        </div>
+
+        <!-- Tab 3: Recommendations -->
+        <div id="tab-recommendations" class="tab-panel hidden" role="tabpanel">
+          <div id="recommendations-list" class="cards-stack"></div>
+        </div>
+
+        <!-- Tab 4: Evidence & Provenance -->
+        <div id="tab-evidence" class="tab-panel hidden" role="tabpanel">
+          <div id="evidence-summary-bar" class="evidence-summary-bar"></div>
+          <div class="table-responsive">
+            <table class="provenance-table">
+              <colgroup>
+                <col class="col-standard" />
+                <col class="col-outcome" />
+                <col class="col-chunks" />
+                <col class="col-source" />
+                <col class="col-explanation" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">Standard</th>
+                  <th scope="col">Outcome</th>
+                  <th scope="col">Referenced Chunk IDs</th>
+                  <th scope="col">Source &amp; Page</th>
+                  <th scope="col">Evidence Grounding Explanation</th>
+                </tr>
+              </thead>
+              <tbody id="evidence-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="container footer-inner">
+      <span>Curriculum Gap Analysis</span>
+      <span>ChromaDB Hybrid Retrieval (Dense + BM25 + RRF) &amp; Three-Agent Evaluation</span>
+    </div>
+  </footer>
+
+  <script src="js/app.js" defer></script>
+</body>
+</html>

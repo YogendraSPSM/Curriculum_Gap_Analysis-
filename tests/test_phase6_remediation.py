@@ -549,7 +549,7 @@ def test_citation_provenance_rejects_hallucinated_chunks():
 
     mock_llm = MagicMock()
     mock_resp = MagicMock()
-    mock_resp.coverage_status = CoverageStatus.COVERED.value
+    mock_resp.status = CoverageStatus.COVERED.value
     # LLM hallucinates an imaginary chunk id
     mock_resp.cited_chunk_ids = ["fake_chunk_99", "real_chunk_01"]
     mock_resp.supported_aspects = ["Unit cubes"]

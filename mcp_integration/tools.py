@@ -51,7 +51,7 @@ def handle_search_course_content(
 
     try:
         if owns_pipeline:
-            # Import here to avoid loading BGE-M3 at module import time
+            # Import lazily to avoid initializing pipeline/ChromaDB at module import time
             from rag.rag_pipeline import AtlasRAGPipeline
             active_pipeline = AtlasRAGPipeline()
 
@@ -64,10 +64,26 @@ def handle_search_course_content(
         guardrail_result = filter_and_validate_retrieval(
             candidates=raw_candidates,
             query=query,
-            dense_threshold=config.DENSE_RELEVANCE_THRESHOLD
+            dense_threshold=config.DENSE_RELEVANCE_THRESHOLD,
+            expected_course_id=course_id
         )
 
         if guardrail_result.status == config.EVIDENCE_NO_MATCH_SENTINEL:
+            return {
+                "status": config.EVIDENCE_NO_MATCH_SENTINEL,
+                "query": query,
+                "course_id": course_id,
+                "total_evaluated": guardrail_result.details.get("evaluated_count", 0),
+                "evidence": []
+            }
+
+        if guardrail_result.status != "PASSED":
+            return {
+                "status": "ERROR",
+                "message": guardrail_result.error_message or f"Unexpected guardrail status: {guardrail_result.status}"
+            }
+
+        if not guardrail_result.data:
             return {
                 "status": config.EVIDENCE_NO_MATCH_SENTINEL,
                 "query": query,
